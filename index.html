@@ -454,9 +454,13 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <div class="relative">
-              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
-              <input id="searchBench" type="text" placeholder="Tìm SID, tên BN, khoa..." class="pl-8 pr-2.5 py-1 text-xs rounded border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-nhn-blue w-44" />
+            <div class="relative flex items-center">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input id="searchBench" type="search" name="rapidtest_bench_filter_q" autocomplete="off" data-lpignore="true" data-1p-ignore="true" readonly
+                onfocus="this.removeAttribute('readonly')" placeholder="Tìm SID, tên BN, khoa..."
+                class="pl-8 pr-7 py-1 text-xs rounded border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-nhn-blue w-48" />
+              <button id="btnClearSearchBench" type="button" title="Xóa bộ lọc tìm kiếm"
+                class="hidden absolute right-1.5 text-slate-500 hover:text-red-700 font-bold text-sm leading-none px-1">&times;</button>
             </div>
             <button id="btnBulkVerifyNeg" class="px-3 py-1 rounded bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-1">
               <i data-lucide="check-check" class="w-3.5 h-3.5"></i> Duyệt nhanh ca Âm
@@ -896,8 +900,8 @@
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div class="lg:col-span-4 space-y-4">
           <div class="bg-white border border-slate-300 rounded-md p-4 space-y-3">
-            <h2 class="text-sm font-extrabold text-slate-900 border-b border-slate-200 pb-2">Quản Trị & Chống Trùng Database</h2>
-            <p class="text-xs text-slate-600">Dữ liệu lưu đệm ngoại tuyến trong <code>BVNHN_RapidTest_DB</code> và tự động đồng bộ lên MasterDB khi kết nối Cloud.</p>
+            <h2 class="text-sm font-extrabold text-slate-900 border-b border-slate-200 pb-2">Sao Lưu & Bảo Trì Database</h2>
+            <p class="text-xs text-slate-600">Dữ liệu được tự động chống trùng khi nhập và lưu đệm ngoại tuyến tại <code>BVNHN_RapidTest_DB</code>. Dùng sao lưu <code>.json</code> để dự phòng định kỳ hoặc chuyển máy.</p>
             <div class="grid grid-cols-2 gap-2 text-xs">
               <button id="btnBackupDb" class="py-2 px-3 rounded bg-nhn-blue hover:bg-nhn-dark text-white font-bold flex items-center justify-center gap-1.5">
                 <i data-lucide="download" class="w-3.5 h-3.5"></i> Sao lưu (.json)
@@ -907,10 +911,16 @@
                 <input id="restoreDbInput" type="file" accept=".json" class="hidden" />
               </label>
             </div>
-            <button id="btnScanDedupDb" type="button" class="w-full py-2 px-3 rounded bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center justify-center gap-1.5">
-              <i data-lucide="scan-search" class="w-3.5 h-3.5"></i> Quét & Dọn trùng SID toàn Database
-            </button>
-            <div id="dedupScanResult" class="hidden text-[11px] rounded border border-slate-200 bg-slate-50 p-2 text-slate-800"></div>
+            <details class="pt-1 border-t border-slate-200 text-xs">
+              <summary class="cursor-pointer font-semibold text-slate-600 hover:text-nhn-navy">Công cụ bảo trì nâng cao (hiếm khi cần dùng)</summary>
+              <div class="pt-2 space-y-2">
+                <p class="text-[11px] text-slate-500">Chỉ dùng khi khôi phục tệp sao lưu cũ hoặc sau khi chỉnh sửa thủ công trực tiếp trên bảng tính.</p>
+                <button id="btnScanDedupDb" type="button" class="w-full py-1.5 px-3 rounded border border-amber-500 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold flex items-center justify-center gap-1.5">
+                  <i data-lucide="scan-search" class="w-3.5 h-3.5"></i> Kiểm tra & Gộp trùng SID
+                </button>
+                <div id="dedupScanResult" class="hidden text-[11px] rounded border border-slate-200 bg-slate-50 p-2 text-slate-800"></div>
+              </div>
+            </details>
           </div>
 
           <div class="bg-white border border-slate-300 rounded-md p-4 space-y-3">
@@ -1236,30 +1246,54 @@
         if (dbBadge) dbBadge.textContent = 'IndexedDB';
       }
     }
+    let cloudSyncTimer = null;
+    let cloudSyncInFlight = false;
     async function callCloudApi(action, payload = {}) {
       const cfg = loadCloudCfg();
-      if (!cfg.url) return { ok: false, error: 'Chưa cấu hình URL Web App.' };
-      const body = JSON.stringify({ action, apiKey: cfg.apiKey || '', ...payload });
-      const res = await fetch(cfg.url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body
-      });
-      return await res.json();
-    }
-    async function cloudAutoPushIfEnabled(reason) {
-      const cfg = loadCloudCfg();
-      if (!cfg.url || !cfg.autoSync) return;
+      if (!cfg.url) return { ok: false, error: 'Chưa cấu hình link kết nối Database.' };
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 30000);
       try {
-        const r = await callCloudApi('push_full_state', { state, user: state.ktv });
-        if (r && r.ok) {
-          const el = document.getElementById('cloudLastSyncText');
-          if (el) el.textContent = `Đồng bộ lúc ${nowStr(false)} (${reason})`;
-          updateCloudStatusUI(true);
-        }
-      } catch (err) {
-        console.warn('Cloud auto-sync failed:', err);
+        const body = JSON.stringify({ action, apiKey: cfg.apiKey || '', ...payload });
+        const res = await fetch(cfg.url, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body,
+          signal: controller.signal
+        });
+        const text = await res.text();
+        try { return JSON.parse(text); } catch (_) { return { ok: false, error: 'Phản hồi không phải JSON từ Database.' }; }
+      } finally {
+        clearTimeout(timeoutId);
       }
+    }
+    function cloudAutoPushIfEnabled(reason) {
+      const cfg = loadCloudCfg();
+      if (!cfg.url || cfg.autoSync === false) return;
+      if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+      const statusEl = document.getElementById('cloudLastSyncText');
+      if (statusEl) statusEl.textContent = `Đang chờ đồng bộ (${reason})...`;
+      cloudSyncTimer = setTimeout(async () => {
+        if (cloudSyncInFlight) return;
+        cloudSyncInFlight = true;
+        try {
+          updateCloudStatusUI(true, 'Đang đồng bộ Database...');
+          const r = await callCloudApi('push_full_state', { state, user: state.ktv });
+          if (r && r.ok) {
+            if (statusEl) statusEl.textContent = `Đã đồng bộ lúc ${nowStr(false)} (${r.stats ? r.stats.entries + ' hồ sơ' : reason})`;
+            updateCloudStatusUI(true, 'Đã kết nối Database');
+          } else {
+            if (statusEl) statusEl.textContent = `Lỗi đồng bộ: ${(r && r.error) || 'Không rõ'}`;
+            updateCloudStatusUI(false, 'Lỗi đồng bộ Database');
+          }
+        } catch (err) {
+          if (statusEl) statusEl.textContent = `Lỗi mạng khi đồng bộ (${nowStr(false)})`;
+          updateCloudStatusUI(false, 'Mất kết nối Database');
+        } finally {
+          cloudSyncInFlight = false;
+        }
+      }, 900);
     }
     function findSidDuplicates(sidRaw, excludeEntryId = null) {
       const sid = String(sidRaw || '').trim();
@@ -1829,7 +1863,12 @@
       });
 
       if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-slate-500">Chưa có mẫu nào trong ca ${fmtDateVN(state.activeDate)} (${SHIFT_LABELS[state.activeShiftType]}). Hãy nạp tệp Excel LIS ở Tab 2 hoặc quét SID để nhập thủ công.</td></tr>`;
+        const totalInShift = shift.entries.filter(e => !e.deleted).length;
+        if (q && totalInShift > 0) {
+          tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-xs bg-amber-50 text-amber-950 font-semibold">Đang lọc theo từ khóa <strong>"${escapeHtml(q)}"</strong> nên tạm ẩn <strong>${totalInShift}</strong> bệnh nhân trong ca này. <button type="button" onclick="document.getElementById('searchBench').value='';document.getElementById('btnClearSearchBench').classList.add('hidden');renderBenchTable();" class="ml-2 px-2.5 py-1 rounded bg-nhn-blue text-white font-bold">Xóa lọc & hiện đủ ${totalInShift} BN</button></td></tr>`;
+        } else {
+          tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-slate-500">Chưa có mẫu nào trong ca ${fmtDateVN(state.activeDate)} (${SHIFT_LABELS[state.activeShiftType]}). Hãy nạp tệp Excel LIS ở Tab 2 hoặc quét SID để nhập thủ công.</td></tr>`;
+        }
         return;
       }
 
@@ -2761,12 +2800,25 @@
         if (!grouped[r.sid].orderedList.includes(r.test)) grouped[r.sid].orderedList.push(r.test);
       });
 
+      // Fast O(N) 1-pass index across entire Database (fixes UI freeze on large Excel imports)
+      const sameShiftMap = new Map();
+      const sameDayMap = new Map();
+      const otherDateSet = new Set();
+      const curShiftKey = getShiftKey();
+      Object.entries(state.shifts || {}).forEach(([sk, sh]) => {
+        (sh.entries || []).forEach(e => {
+          if (e.deleted || !e.sid) return;
+          if (sk === curShiftKey) sameShiftMap.set(e.sid, e);
+          else if (sh.date === state.activeDate) { if (!sameDayMap.has(e.sid)) sameDayMap.set(e.sid, e); }
+          else otherDateSet.add(e.sid);
+        });
+      });
+
       let added = 0, updated = 0, skipped = 0, otherDayDup = 0;
       Object.values(grouped).forEach(g => {
-        const dups = findSidDuplicates(g.sid);
-        const existingSameShift = shift.entries.find(e => e.sid === g.sid && !e.deleted);
-        const existingSameDay = !existingSameShift && dups.sameDayOtherShift.length ? dups.sameDayOtherShift[0].entry : null;
-        if (dups.otherDates.length) otherDayDup++;
+        const existingSameShift = sameShiftMap.get(g.sid) || null;
+        const existingSameDay = !existingSameShift ? (sameDayMap.get(g.sid) || null) : null;
+        if (otherDateSet.has(g.sid)) otherDayDup++;
 
         const targetExisting = existingSameShift || existingSameDay;
         if (!targetExisting) {
@@ -2874,9 +2926,22 @@
       };
       const syncStats = syncLisRowsIntoShiftBench(shift, parsed);
       logAudit('NẠP LIS & LƯU DB', `${parsed.length} test nhanh`, `Tệp ${fileName}: thêm ${syncStats.added} BN mới, cập nhật ${syncStats.updated} BN, loại ${ignored} dòng không phải test nhanh`);
-      persist();
+      const fi = document.getElementById('lisFileInput');
+      if (fi) fi.value = '';
+      saveStateToDb(state);
       renderAll();
-      showToast(`Đã lưu ${parsed.length} test nhanh vào IndexedDB & đổ ${syncStats.added} BN sang Bàn Nhập!`);
+      // Fast non-blocking background push directly into Google Sheets LIS_IMPORT + MasterDB
+      const cfg = loadCloudCfg();
+      if (cfg.url && cfg.autoSync !== false) {
+        const policy = document.getElementById('lisConflictPolicy') ? document.getElementById('lisConflictPolicy').value : 'merge_meta';
+        callCloudApi('bulk_import_lis', {
+          workDate: state.activeDate, shiftType: state.activeShiftType,
+          lisRows: parsed, fileName, conflictPolicy: policy, user: state.ktv
+        }).then(r => {
+          if (r && r.ok) cloudAutoPushIfEnabled('nạp LIS');
+        }).catch(() => {});
+      }
+      showToast(`Đã nạp ${parsed.length} test nhanh (${syncStats.added} BN mới, ${syncStats.updated} cập nhật) sang Bàn Nhập Nhanh!`);
     }
 
     // =========================================================================
@@ -3174,7 +3239,12 @@
           if (window.lucide) lucide.createIcons();
         });
       });
-      document.getElementById('searchBench').addEventListener('input', () => { renderBenchTable(); if (window.lucide) lucide.createIcons(); });
+      document.getElementById('searchBench').addEventListener('input', e => {
+        const clr = document.getElementById('btnClearSearchBench');
+        if (clr) clr.classList.toggle('hidden', !e.target.value);
+        renderBenchTable();
+        if (window.lucide) lucide.createIcons();
+      });
 
       document.getElementById('btnBulkVerifyNeg').addEventListener('click', () => {
         const shift = getShift();
@@ -3798,11 +3868,27 @@
         setTimeout(() => document.getElementById('cloudPasscodeInput').focus(), 40);
       };
 
+      // Clear any browser password-manager autofill accidentally injected into #searchBench
+      const sbEl = document.getElementById('searchBench');
+      if (sbEl && sbEl.value && sbEl.value.includes('@')) sbEl.value = '';
+      setTimeout(() => {
+        if (sbEl && sbEl.value && sbEl.value.includes('@')) {
+          sbEl.value = '';
+          renderBenchTable();
+        }
+      }, 350);
+      document.getElementById('btnClearSearchBench').addEventListener('click', () => {
+        sbEl.value = '';
+        document.getElementById('btnClearSearchBench').classList.add('hidden');
+        renderBenchTable();
+        if (window.lucide) lucide.createIcons();
+      });
+
       const savedCfg = loadCloudCfg();
+      document.getElementById('cloudAutoSyncChk').checked = savedCfg.autoSync !== false;
       if (savedCfg.url) {
         document.getElementById('cloudEndpointInput').value = savedCfg.url;
         document.getElementById('cloudApiKeyInput').value = savedCfg.apiKey || '';
-        document.getElementById('cloudAutoSyncChk').checked = Boolean(savedCfg.autoSync);
         updateCloudStatusUI(true, 'Đã kết nối Database');
         setCloudFieldsCollapsed(true);
       } else {
@@ -3855,6 +3941,7 @@
             updateCloudStatusUI(true, `Đã kết nối: ${r.dbName || 'Database'}`);
             setCloudFieldsCollapsed(true);
             showToast(`Kết nối thành công tới ${r.dbName || 'Database'} (v${r.version})! Link đã được ẩn bảo mật.`);
+            if (autoSync) cloudAutoPushIfEnabled('kết nối lần đầu');
           } else {
             updateCloudStatusUI(false, 'Lỗi kết nối Database');
             setCloudFieldsCollapsed(false);
