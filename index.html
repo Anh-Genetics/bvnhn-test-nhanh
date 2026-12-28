@@ -148,15 +148,33 @@
     .iso-kpi-val { font-size: 14px; font-weight: 700; color: #000000; margin-top: 2px; }
 
     #printOnlyContainer { display: none; }
+    .iso-sheet-landscape {
+      max-width: 1122px !important;
+      padding: 20px 24px !important;
+    }
+    .iso-ledger-table th, .iso-ledger-table td {
+      font-size: 10.5px !important;
+      padding: 4px 5px !important;
+    }
+    .diff-reason-alert {
+      background: #FEF2F2 !important;
+      border: 1.5px solid #DC2626 !important;
+      color: #7F1D1D !important;
+      font-weight: 600 !important;
+    }
+    @page portrait-page { size: A4 portrait; margin: 12mm 12mm 14mm 16mm; }
+    @page landscape-page { size: A4 landscape; margin: 10mm 10mm 12mm 12mm; }
     @media print {
       body > *:not(#printOnlyContainer) { display: none !important; }
       #printOnlyContainer { display: block !important; background: #FFFFFF !important; color: #000000 !important; padding: 0; margin: 0; }
-      #printOnlyContainer .iso-sheet { box-shadow: none !important; max-width: none !important; padding: 0 !important; margin: 0 !important; }
-      @page { size: A4 portrait; margin: 12mm 12mm 14mm 16mm; }
+      #printOnlyContainer .iso-sheet { box-shadow: none !important; max-width: none !important; padding: 0 !important; margin: 0 !important; page: portrait-page; }
+      #printOnlyContainer .iso-sheet-landscape { page: landscape-page; }
       table.iso-table th, table.iso-table tfoot td, .iso-kpi-box, .iso-waste-red {
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }
+      table.iso-table thead { display: table-header-group; }
+      table.iso-table tr { break-inside: avoid; }
     }
   </style>
 </head>
@@ -313,6 +331,14 @@
               <input id="inputNote" type="text" placeholder="VD: Vạch mờ đọc phút 12..."
                 class="w-full px-3 py-1.5 rounded border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-nhn-blue" />
             </div>
+          </div>
+          <!-- Live Anti-Duplicate SID Warning Banner -->
+          <div id="sidDuplicateBanner" class="hidden rounded-md border-2 border-red-600 bg-red-50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-red-900">
+            <div class="flex items-start gap-2">
+              <i data-lucide="shield-alert" class="w-4 h-4 text-red-700 shrink-0 mt-0.5"></i>
+              <div id="sidDuplicateText" class="leading-snug"></div>
+            </div>
+            <button id="btnLoadDuplicateExisting" type="button" class="px-2.5 py-1 rounded bg-red-700 hover:bg-red-800 text-white font-bold shrink-0">Mở bản ghi cũ</button>
           </div>
 
           <!-- Top 4 Tests Horizontal Matrix (Color-Coded & Auto-locked to LIS orders) -->
@@ -492,6 +518,18 @@
             </div>
           </div>
 
+          <div class="rounded border border-amber-300 bg-amber-50/90 p-2.5 space-y-1.5 text-xs">
+            <div class="font-extrabold text-amber-950 flex items-center gap-1.5">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5 text-amber-700"></i> Chính sách chống ghi trùng khi nạp LIS vào Database
+            </div>
+            <select id="lisConflictPolicy" class="w-full px-2.5 py-1.5 rounded border border-amber-400 bg-white font-semibold text-slate-900">
+              <option value="merge_meta">Khuyên dùng: Gộp chỉ định & thông tin LIS (giữ KQ KTV đã nhập)</option>
+              <option value="skip">An toàn tuyệt đối: Chỉ nạp SID/test mới, bỏ qua mọi dòng trùng</option>
+              <option value="overwrite_all">Ghi đè toàn bộ từ LIS (cập nhật cả KQ nếu LIS đã có — có ghi Audit Log)</option>
+            </select>
+            <div id="lisDedupReportBox" class="hidden pt-1 border-t border-amber-200 text-[11px] text-slate-800"></div>
+          </div>
+
           <div class="flex flex-wrap gap-2">
             <button id="btnPullLisToBench" type="button" class="flex-1 py-2 px-3 rounded bg-nhn-blue hover:bg-nhn-dark text-white text-xs font-bold flex items-center justify-center gap-1.5">
               <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Đồng bộ lại danh sách LIS sang Bàn Nhập
@@ -618,6 +656,7 @@
                 <th class="py-2 px-2 font-bold text-center">Hộp + Lẻ</th>
                 <th class="py-2 px-2 font-extrabold text-center" style="background:#FEF3C7;color:#92400E;border-bottom-color:#D97706;">Thực kiểm ✎</th>
                 <th class="py-2 px-2 font-bold text-right">Lệch</th>
+                <th class="py-2 px-2 font-extrabold text-center" style="background:#FEF3C7;color:#92400E;border-bottom-color:#D97706;">Giải trình lệch</th>
                 <th class="py-2 px-3 font-bold text-right">Kho lẻ còn</th>
               </tr>
             </thead>
@@ -669,6 +708,9 @@
             </button>
             <button id="btnRepPrintA4" class="px-3 py-1.5 rounded bg-white text-nhn-navy hover:bg-slate-100 font-bold flex items-center gap-1.5">
               <i data-lucide="printer" class="w-3.5 h-3.5"></i> In Báo Cáo A4
+            </button>
+            <button id="btnRepPrintLedger" class="px-3 py-1.5 rounded bg-amber-500 hover:bg-amber-600 text-white font-bold flex items-center gap-1.5">
+              <i data-lucide="book-open" class="w-3.5 h-3.5"></i> In Sổ Xét Nghiệm (A4)
             </button>
           </div>
         </div>
@@ -728,12 +770,14 @@
           <!-- Inline Live A4 Print Preview of Official Report -->
           <div class="border border-slate-300 rounded-md overflow-hidden mt-3">
             <div class="px-3.5 py-2 bg-slate-800 text-white flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div class="flex items-center gap-2 font-bold">
+              <div class="flex flex-wrap items-center gap-2 font-bold">
                 <i data-lucide="file-text" class="w-4 h-4 text-nhn-teal"></i>
-                <span>XEM TRƯỚC PHIẾU IN THỐNG KÊ CHUẨN ISO 15189 (KHỔ A4 — BM-VS-TN-02)</span>
+                <span id="inlinePreviewLabel">XEM TRƯỚC BÁO CÁO THỐNG KÊ (KHỔ A4 DỌC — BM-VS-TN-02)</span>
               </div>
-              <div class="flex items-center gap-2">
-                <button id="btnInlinePrintReport" type="button" class="px-3 py-1 rounded bg-nhn-blue hover:bg-nhn-dark text-white font-bold flex items-center gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button id="btnPrevModeSummary" type="button" class="px-2.5 py-1 rounded bg-nhn-blue text-white font-bold">Báo cáo tổng hợp</button>
+                <button id="btnPrevModeLedger" type="button" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold">Sổ xét nghiệm (đóng sổ)</button>
+                <button id="btnInlinePrintReport" type="button" class="ml-1 px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1.5">
                   <i data-lucide="printer" class="w-3.5 h-3.5"></i> In Ngay (A4)
                 </button>
               </div>
@@ -792,20 +836,81 @@
 
     <!-- ===================== TAB 5: DATABASE & CẤU HÌNH ===================== -->
     <section id="tab-admin" class="hidden space-y-4">
+      <!-- Database Connector (Masked URL, Auto-Collapsed when Connected, Passcode-Protected) -->
+      <div class="bg-white border-2 border-nhn-blue/60 rounded-md overflow-hidden">
+        <div class="bg-nhn-navy text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <i data-lucide="database" class="w-4 h-4 text-nhn-teal"></i>
+            <h2 class="text-sm font-extrabold uppercase tracking-tight">Kết Nối Database</h2>
+          </div>
+          <span id="cloudStatusPill" class="px-2.5 py-0.5 rounded bg-amber-500 text-white text-[11px] font-bold">Chế độ: Cục bộ IndexedDB</span>
+        </div>
+        <div class="p-4 space-y-3 text-xs">
+          <!-- Collapsible Config Inputs (Hidden automatically after successful connection) -->
+          <div id="cloudConfigFields" class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+            <div class="lg:col-span-6">
+              <label for="cloudEndpointInput" class="block font-bold text-slate-900 mb-1">Link kết nối Database (được mã hóa hiển thị)</label>
+              <input id="cloudEndpointInput" type="password" autocomplete="off" placeholder="Dán URL kết nối Database..."
+                class="w-full px-3 py-1.5 rounded border border-slate-300 font-mono text-slate-900 input-editable" />
+            </div>
+            <div class="lg:col-span-3">
+              <label for="cloudApiKeyInput" class="block font-bold text-slate-900 mb-1">API Key bảo mật (nếu có)</label>
+              <input id="cloudApiKeyInput" type="password" autocomplete="off" placeholder="Tùy chọn..."
+                class="w-full px-3 py-1.5 rounded border border-slate-300 font-mono text-slate-900" />
+            </div>
+            <div class="lg:col-span-3 flex items-end">
+              <label class="flex items-center gap-2 font-semibold text-slate-800 pb-1.5 cursor-pointer">
+                <input id="cloudAutoSyncChk" type="checkbox" class="w-4 h-4 accent-nhn-blue" />
+                <span>Tự động đồng bộ khi lưu</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Compact Locked Status Strip (Shown when connected & collapsed) -->
+          <div id="cloudLockedBanner" class="hidden rounded border border-emerald-300 bg-emerald-50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-emerald-950">
+            <div class="flex items-center gap-2 font-semibold">
+              <i data-lucide="lock" class="w-4 h-4 text-emerald-700 shrink-0"></i>
+              <span>Link kết nối Database đã được <strong>ẩn & khóa bảo mật</strong> (••••••••••••••••).</span>
+            </div>
+            <button id="btnCloudUnlockEdit" type="button" class="px-3 py-1 rounded border border-amber-500 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold flex items-center gap-1.5">
+              <i data-lucide="key-round" class="w-3.5 h-3.5"></i> Cập nhật link mới
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnCloudSavePing" type="button" class="px-3.5 py-1.5 rounded bg-nhn-blue hover:bg-nhn-dark text-white font-bold flex items-center gap-1.5">
+              <i data-lucide="plug" class="w-3.5 h-3.5"></i> Lưu & Kiểm tra kết nối
+            </button>
+            <button id="btnCloudPushAll" type="button" class="px-3.5 py-1.5 rounded bg-emerald-700 hover:bg-emerald-800 text-white font-bold flex items-center gap-1.5">
+              <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i> Đẩy toàn bộ lên Database
+            </button>
+            <button id="btnCloudPullAll" type="button" class="px-3.5 py-1.5 rounded bg-nhn-navy hover:bg-nhn-blue text-white font-bold flex items-center gap-1.5">
+              <i data-lucide="download-cloud" class="w-3.5 h-3.5"></i> Kéo dữ liệu mới nhất về máy
+            </button>
+            <button id="btnCloudDisconnect" type="button" class="px-3 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 font-semibold">Ngắt kết nối</button>
+            <span id="cloudLastSyncText" class="ml-auto text-[11px] text-slate-600 font-mono">Chưa đồng bộ Cloud</span>
+          </div>
+        </div>
+      </div>
+
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div class="lg:col-span-5 space-y-4">
+        <div class="lg:col-span-4 space-y-4">
           <div class="bg-white border border-slate-300 rounded-md p-4 space-y-3">
-            <h2 class="text-sm font-extrabold text-slate-900 border-b border-slate-200 pb-2">Quản Trị Cơ Sở Dữ Liệu (IndexedDB)</h2>
-            <p class="text-xs text-slate-600">Toàn bộ dữ liệu nhiều ngày/nhiều ca, biên bản bàn giao và nhật ký sửa đổi được lưu tự động trong <code>BVNHN_RapidTest_DB</code>.</p>
+            <h2 class="text-sm font-extrabold text-slate-900 border-b border-slate-200 pb-2">Quản Trị & Chống Trùng Database</h2>
+            <p class="text-xs text-slate-600">Dữ liệu lưu đệm ngoại tuyến trong <code>BVNHN_RapidTest_DB</code> và tự động đồng bộ lên MasterDB khi kết nối Cloud.</p>
             <div class="grid grid-cols-2 gap-2 text-xs">
               <button id="btnBackupDb" class="py-2 px-3 rounded bg-nhn-blue hover:bg-nhn-dark text-white font-bold flex items-center justify-center gap-1.5">
-                <i data-lucide="download" class="w-3.5 h-3.5"></i> Sao lưu DB (.json)
+                <i data-lucide="download" class="w-3.5 h-3.5"></i> Sao lưu (.json)
               </button>
               <label class="py-2 px-3 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-900 font-bold flex items-center justify-center gap-1.5 cursor-pointer">
                 <i data-lucide="upload" class="w-3.5 h-3.5"></i> Khôi phục DB
                 <input id="restoreDbInput" type="file" accept=".json" class="hidden" />
               </label>
             </div>
+            <button id="btnScanDedupDb" type="button" class="w-full py-2 px-3 rounded bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+              <i data-lucide="scan-search" class="w-3.5 h-3.5"></i> Quét & Dọn trùng SID toàn Database
+            </button>
+            <div id="dedupScanResult" class="hidden text-[11px] rounded border border-slate-200 bg-slate-50 p-2 text-slate-800"></div>
           </div>
 
           <div class="bg-white border border-slate-300 rounded-md p-4 space-y-3">
@@ -818,24 +923,31 @@
           </div>
         </div>
 
-        <div class="lg:col-span-7 bg-white border border-slate-300 rounded-md p-4 space-y-3">
+        <div class="lg:col-span-8 bg-white border border-slate-300 rounded-md p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
             <div>
-              <h2 class="text-sm font-extrabold text-slate-900">Danh Mục Xét Nghiệm Test Nhanh (Thêm / Sửa / Xóa)</h2>
-              <p class="text-xs text-slate-600">Quản lý quy cách hộp và đơn giá làm căn cứ tính tồn kho bàn giao</p>
+              <h2 class="text-sm font-extrabold text-slate-900">Danh Mục Test Nhanh — Sửa Trực Tiếp Quy Cách & Tồn Đầu</h2>
+              <p class="text-xs text-slate-600">Chỉnh sửa trực tiếp các ô màu vàng (Quy cách, Tồn đầu bàn, Kho lẻ, Đơn giá) rồi bấm áp dụng cho ca hiện tại</p>
             </div>
-            <button id="btnOpenTestModal" class="px-3 py-1.5 rounded bg-nhn-blue hover:bg-nhn-dark text-white text-xs font-bold flex items-center gap-1">
-              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Thêm test mới
-            </button>
+            <div class="flex items-center gap-2">
+              <button id="btnApplyCatalogToShift" type="button" class="px-3 py-1.5 rounded bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-1">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Áp dụng Tồn đầu vào ca này
+              </button>
+              <button id="btnOpenTestModal" class="px-3 py-1.5 rounded bg-nhn-blue hover:bg-nhn-dark text-white text-xs font-bold flex items-center gap-1">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Thêm test
+              </button>
+            </div>
           </div>
-          <div class="overflow-x-auto max-h-[420px] overflow-y-auto scrollbar-thin">
+          <div class="overflow-x-auto max-h-[460px] overflow-y-auto scrollbar-thin">
             <table class="w-full text-left border-collapse text-xs table-clinical">
               <thead class="sticky top-0">
                 <tr class="uppercase text-[11px]">
                   <th class="py-2 px-2 font-bold">Mã Test</th>
                   <th class="py-2 px-2 font-bold">Tên hiển thị</th>
-                  <th class="py-2 px-2 font-bold text-center">Quy cách</th>
-                  <th class="py-2 px-2 font-bold text-right">Đơn giá</th>
+                  <th class="py-2 px-2 font-extrabold text-center" style="background:#FEF3C7;color:#92400E;border-bottom-color:#D97706;">Quy cách ✎</th>
+                  <th class="py-2 px-2 font-extrabold text-center" style="background:#FEF3C7;color:#92400E;border-bottom-color:#D97706;">Tồn đầu bàn ✎</th>
+                  <th class="py-2 px-2 font-extrabold text-center" style="background:#FEF3C7;color:#92400E;border-bottom-color:#D97706;">Kho lẻ ✎</th>
+                  <th class="py-2 px-2 font-extrabold text-center" style="background:#FEF3C7;color:#92400E;border-bottom-color:#D97706;">Đơn giá (đ) ✎</th>
                   <th class="py-2 px-2 font-bold text-right">Thao tác</th>
                 </tr>
               </thead>
@@ -1014,6 +1126,16 @@
             <input id="tmPrice" type="number" min="0" step="1000" value="50000" class="w-full px-3 py-1.5 rounded border border-slate-300 font-mono font-bold text-slate-900" />
           </div>
         </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-900 mb-1">Tồn đầu bàn (test)</label>
+            <input id="tmInitBench" type="number" min="0" value="0" class="w-full px-3 py-1.5 rounded border border-slate-300 font-mono font-bold text-slate-900 input-editable" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-900 mb-1">Tồn kho lẻ (test)</label>
+            <input id="tmInitWh" type="number" min="0" value="0" class="w-full px-3 py-1.5 rounded border border-slate-300 font-mono font-bold text-slate-900 input-editable" />
+          </div>
+        </div>
         <div class="flex justify-end gap-2 pt-1">
           <button id="btnCancelTestModal" class="px-3.5 py-1.5 rounded border border-slate-300 bg-white text-slate-800 font-bold">Hủy</button>
           <button id="btnSaveTestModal" class="px-4 py-1.5 rounded bg-nhn-blue hover:bg-nhn-dark text-white font-bold">Lưu danh mục</button>
@@ -1035,6 +1157,52 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL 8: DUPLICATE SID RECONCILIATION ==================== -->
+  <div id="dupConflictModal" class="fixed inset-0 z-50 hidden bg-slate-900/70 flex items-center justify-center p-4">
+    <div class="bg-white rounded-md max-w-lg w-full shadow-2xl border-2 border-red-700 overflow-hidden">
+      <div class="bg-red-700 text-white px-4 py-3 flex items-center gap-2.5">
+        <i data-lucide="copy-x" class="w-5 h-5 shrink-0"></i>
+        <div>
+          <h3 class="text-sm font-extrabold uppercase">Cảnh báo ghi trùng mã SID trong Database</h3>
+          <p class="text-xs text-red-100">Hệ thống chặn ghi đè ngầm để bảo đảm tính duy nhất dữ liệu</p>
+        </div>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <div id="dupConflictBody" class="rounded border border-red-200 bg-red-50 p-3 space-y-1.5 text-slate-900"></div>
+        <div class="flex flex-wrap justify-end gap-2 pt-1">
+          <button id="btnDupCancel" type="button" class="px-3.5 py-2 rounded border border-slate-300 bg-white text-slate-800 font-bold hover:bg-slate-100">Hủy bỏ</button>
+          <button id="btnDupLoadOld" type="button" class="px-3.5 py-2 rounded bg-nhn-navy hover:bg-nhn-blue text-white font-bold">Mở & sửa bản ghi cũ</button>
+          <button id="btnDupOverwrite" type="button" class="px-4 py-2 rounded bg-red-700 hover:bg-red-800 text-white font-extrabold">Ghi đè bản ghi (có Audit Log)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 9: DATABASE CONFIG PASSCODE ==================== -->
+  <div id="cloudPasscodeModal" class="fixed inset-0 z-50 hidden bg-slate-900/70 flex items-center justify-center p-4">
+    <div class="bg-white rounded-md max-w-sm w-full shadow-2xl border-2 border-nhn-navy overflow-hidden">
+      <div class="bg-nhn-navy text-white px-4 py-3 flex items-center gap-2">
+        <i data-lucide="shield-lock" class="w-5 h-5 text-nhn-teal shrink-0"></i>
+        <div>
+          <h3 class="text-sm font-extrabold uppercase">Xác thực mở khóa Database</h3>
+          <p class="text-[11px] text-slate-300">Nhập mật mã quản trị để thay đổi link kết nối</p>
+        </div>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <div>
+          <label for="cloudPasscodeInput" class="block font-bold text-slate-900 mb-1">Mật mã quản trị</label>
+          <input id="cloudPasscodeInput" type="password" autocomplete="off" placeholder="Nhập mật mã..."
+            class="w-full px-3 py-2 rounded border border-slate-300 font-mono font-bold text-slate-900 focus:outline-none focus:border-nhn-blue" />
+          <p id="cloudPasscodeError" class="hidden mt-1 text-red-700 font-bold">Mật mã không đúng. Vui lòng thử lại.</p>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="btnCloudPassCancel" type="button" class="px-3.5 py-1.5 rounded border border-slate-300 bg-white text-slate-800 font-bold hover:bg-slate-100">Hủy</button>
+          <button id="btnCloudPassConfirm" type="button" class="px-4 py-1.5 rounded bg-nhn-blue hover:bg-nhn-dark text-white font-bold">Xác nhận</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="fixed bottom-4 right-4 z-50 hidden max-w-sm px-4 py-2.5 rounded shadow-lg text-xs font-bold text-white"></div>
 
   <script>
@@ -1042,6 +1210,95 @@
     // 1. CONSTANTS & OFFICIAL HOSPITAL DATA
     // =========================================================================
     const LOGO_DATA_URI = 'data:image/png;base64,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';
+    const CLOUD_CFG_KEY = 'bvnhn_rapidtest_cloud_cfg_v1';
+    let reportPreviewMode = 'summary'; // 'summary' | 'ledger'
+    let pendingDupAction = null;
+
+    function loadCloudCfg() {
+      try {
+        return JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || '{}');
+      } catch (_) { return {}; }
+    }
+    function saveCloudCfg(cfg) {
+      localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cfg));
+    }
+    function updateCloudStatusUI(connected, msg) {
+      const pill = document.getElementById('cloudStatusPill');
+      const dbBadge = document.getElementById('dbStatusText');
+      if (!pill) return;
+      if (connected) {
+        pill.textContent = msg || 'Cloud MasterDB: Đã kết nối';
+        pill.className = 'px-2.5 py-0.5 rounded bg-emerald-600 text-white text-[11px] font-bold';
+        if (dbBadge) dbBadge.textContent = 'Cloud MasterDB';
+      } else {
+        pill.textContent = msg || 'Chế độ: Cục bộ IndexedDB';
+        pill.className = 'px-2.5 py-0.5 rounded bg-amber-500 text-white text-[11px] font-bold';
+        if (dbBadge) dbBadge.textContent = 'IndexedDB';
+      }
+    }
+    async function callCloudApi(action, payload = {}) {
+      const cfg = loadCloudCfg();
+      if (!cfg.url) return { ok: false, error: 'Chưa cấu hình URL Web App.' };
+      const body = JSON.stringify({ action, apiKey: cfg.apiKey || '', ...payload });
+      const res = await fetch(cfg.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body
+      });
+      return await res.json();
+    }
+    async function cloudAutoPushIfEnabled(reason) {
+      const cfg = loadCloudCfg();
+      if (!cfg.url || !cfg.autoSync) return;
+      try {
+        const r = await callCloudApi('push_full_state', { state, user: state.ktv });
+        if (r && r.ok) {
+          const el = document.getElementById('cloudLastSyncText');
+          if (el) el.textContent = `Đồng bộ lúc ${nowStr(false)} (${reason})`;
+          updateCloudStatusUI(true);
+        }
+      } catch (err) {
+        console.warn('Cloud auto-sync failed:', err);
+      }
+    }
+    function findSidDuplicates(sidRaw, excludeEntryId = null) {
+      const sid = String(sidRaw || '').trim();
+      if (!sid) return { sameShift: [], sameDayOtherShift: [], otherDates: [] };
+      const sameShift = [], sameDayOtherShift = [], otherDates = [];
+      const curKey = getShiftKey();
+      Object.entries(state.shifts || {}).forEach(([sKey, sh]) => {
+        (sh.entries || []).forEach(e => {
+          if (e.deleted || e.sid !== sid) return;
+          if (excludeEntryId && e.id === excludeEntryId) return;
+          const info = { shiftKey: sKey, date: sh.date, shiftType: sh.shiftType, entry: e };
+          if (sKey === curKey) sameShift.push(info);
+          else if (sh.date === state.activeDate) sameDayOtherShift.push(info);
+          else otherDates.push(info);
+        });
+      });
+      return { sameShift, sameDayOtherShift, otherDates };
+    }
+    function updateSidDuplicateBanner(sidRaw) {
+      const banner = document.getElementById('sidDuplicateBanner');
+      const textEl = document.getElementById('sidDuplicateText');
+      if (!banner || !textEl) return;
+      const dups = findSidDuplicates(sidRaw, editingEntryId);
+      const total = dups.sameShift.length + dups.sameDayOtherShift.length + dups.otherDates.length;
+      if (!total) {
+        banner.classList.add('hidden');
+        return;
+      }
+      const first = dups.sameShift[0] || dups.sameDayOtherShift[0] || dups.otherDates[0];
+      const scopeLabel = dups.sameShift.length
+        ? 'TRONG CA HIỆN TẠI'
+        : (dups.sameDayOtherShift.length ? `TRONG CÙNG NGÀY (${SHIFT_LABELS[first.shiftType] || first.shiftType})` : `Ở NGÀY KHÁC (${fmtDateVN(first.date)})`);
+      const resStr = Object.entries(first.entry.results || {}).map(([k, v]) => `${k}: ${v === '__PENDING__' ? 'Chờ KQ' : v}`).join(', ');
+      textEl.innerHTML = `<strong>Cảnh báo chống trùng SID ${escapeHtml(sidRaw)}:</strong> Đã tồn tại <strong>${scopeLabel}</strong> — BN: <strong>${escapeHtml(first.entry.name || '—')}</strong> (${escapeHtml(resStr || 'Chưa có KQ')}).`;
+      banner.dataset.dupShiftKey = first.shiftKey;
+      banner.dataset.dupEntryId = first.entry.id;
+      banner.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
     const SHIFT_LABELS = {
       HC: 'Ca Hành chính (06h00–16h10)',
       TRUC: 'Ca Trực (16h10–06h00)',
@@ -1207,7 +1464,7 @@
       return state.shifts[k];
     }
 
-    function persist() { saveStateToDb(state); }
+    function persist() { saveStateToDb(state); cloudAutoPushIfEnabled('tự động'); }
 
     // Transient UI State
     let currentTab = 'bench';
@@ -1787,6 +2044,11 @@
           : `<span class="font-mono">0</span>`;
         const addedInputCls = Number(inv.added) > 0 ? 'input-editable input-editable-filled' : 'input-editable';
         const actualInputCls = hasAct ? 'input-editable input-editable-filled' : 'input-editable';
+        const hasDiff = diff !== null && diff !== 0;
+        const reasonVal = inv.diffReason || '';
+        const reasonCls = hasDiff
+          ? (reasonVal.trim() ? 'border border-amber-500 bg-amber-50 text-slate-900 font-medium' : 'diff-reason-alert')
+          : 'border border-slate-200 bg-slate-50 text-slate-600';
 
         return `<tr class="bg-white hover:bg-slate-50">
           <td class="py-1.5 px-3 font-bold">
@@ -1805,6 +2067,9 @@
             <input type="number" min="0" placeholder="Nhập" data-inv-actual="${escapeHtml(t.id)}" value="${hasAct ? inv.actual : ''}" class="w-16 px-1.5 py-1 text-center font-mono rounded ${actualInputCls}" />
           </td>
           <td class="py-1.5 px-2 text-right font-mono font-bold ${diffCls}">${diff === null ? '—' : (diff > 0 ? '+' + diff : diff)}</td>
+          <td class="py-1.5 px-2">
+            <input type="text" data-inv-reason="${escapeHtml(t.id)}" value="${escapeHtml(reasonVal)}" placeholder="${hasDiff ? 'Bắt buộc giải trình...' : '—'}" class="w-40 px-2 py-1 text-[11px] rounded ${reasonCls} focus:outline-none focus:border-nhn-blue" />
+          </td>
           <td class="py-1.5 px-3 text-right font-mono text-slate-600">${whEnd}</td>
         </tr>`;
       }).join('');
@@ -1813,7 +2078,7 @@
         <td colspan="4" class="py-2 px-3">Tổng tiêu hao ca này (Theo bảng giá BVNHN)</td>
         <td class="py-2 px-2 text-right font-mono">${sumUsed}</td>
         <td class="py-2 px-2 text-center font-mono ${sumWaste > 0 ? 'cell-iqc-alert' : ''}">${sumWaste}</td>
-        <td colspan="5" class="py-2 px-3 text-right font-mono text-nhn-blue">${formatVnd(sumVal)}</td>
+        <td colspan="6" class="py-2 px-3 text-right font-mono text-nhn-blue">${formatVnd(sumVal)}</td>
       </tr>`;
     }
 
@@ -1854,7 +2119,8 @@
           <td style="text-align:right;font-weight:700">${r.endFormula}</td>
           <td style="text-align:center">${r.boxes}H + ${r.loose}L</td>
           <td style="text-align:right;font-weight:700">${r.actual !== null && r.actual !== '' ? r.actual : r.endFormula}</td>
-          <td style="text-align:right">${r.diff}</td>
+          <td style="text-align:right" class="${r.diff !== 0 ? 'iso-waste-red' : ''}">${r.diff}</td>
+          <td style="font-size:10px;">${escapeHtml(r.diffReason || '')}</td>
           <td style="text-align:right">${r.whEnd}</td>
         </tr>
       `).join('');
@@ -1899,7 +2165,7 @@
               <tr>
                 <th>STT</th><th>Loại Test</th><th>QC</th><th>Tồn đầu</th><th>Nhập thêm</th>
                 <th>Sử dụng</th><th>Hỏng/IQC</th><th>Tồn cuối</th><th>Hộp + Lẻ</th>
-                <th>Thực kiểm</th><th>Lệch</th><th>Kho lẻ</th>
+                <th>Thực kiểm</th><th>Lệch</th><th>Giải trình lệch</th><th>Kho lẻ</th>
               </tr>
             </thead>
             <tbody>${rowsHtml}</tbody>
@@ -1949,7 +2215,7 @@
         totalWaste += waste;
         totalValue += (used + waste) * t.price;
         if (used > 0 || waste > 0 || inv.start > 0 || inv.added > 0 || inv.whStart > 0) {
-          rows.push({ id: t.id, pack: t.pack, start: inv.start, added: inv.added, used, waste, endFormula, boxes, loose, actual, diff, whEnd });
+          rows.push({ id: t.id, pack: t.pack, start: inv.start, added: inv.added, used, waste, endFormula, boxes, loose, actual, diff, diffReason: inv.diffReason || '', whEnd });
         }
       });
       return {
@@ -2193,16 +2459,169 @@
       `;
     }
 
+    function buildLedgerPrintHtml() {
+      const fromD = document.getElementById('repFromDate').value || '2000-01-01';
+      const toD = document.getElementById('repToDate').value || '2099-12-31';
+      const shiftF = document.getElementById('repShiftFilter').value;
+      const testF = document.getElementById('repTestFilter').value;
+      const resF = document.getElementById('repResultFilter').value;
+
+      const ledgerEntries = [];
+      Object.values(state.shifts || {})
+        .sort((a, b) => (a.date + a.shiftType).localeCompare(b.date + b.shiftType))
+        .forEach(sh => {
+          if (sh.date < fromD || sh.date > toD) return;
+          if (shiftF !== 'ALL' && sh.shiftType !== shiftF) return;
+          (sh.entries || []).filter(e => !e.deleted).forEach(e => {
+            const res = e.results || {};
+            const keys = Object.keys(res).filter(k => res[k] && res[k] !== '__PENDING__');
+            if (!keys.length) return;
+            if (testF !== 'ALL' && !keys.includes(testF)) return;
+            const hasPos = keys.some(k => isPositiveVal(res[k]));
+            if (resF === 'POS' && !hasPos) return;
+            if (resF === 'NEG' && hasPos) return;
+            ledgerEntries.push({ date: sh.date, shiftType: sh.shiftType, entry: e });
+          });
+        });
+
+      const fmtCell = val => {
+        if (!val || val === '__PENDING__') return '';
+        if (isPositiveVal(val)) return `<span style="color:#B91C1C;font-weight:700;">${escapeHtml(val)}</span>`;
+        return escapeHtml(val);
+      };
+
+      const rowsHtml = ledgerEntries.map((item, idx) => {
+        const e = item.entry;
+        const r = e.results || {};
+        const others = Object.entries(r)
+          .filter(([k, v]) => !TOP4.includes(k) && v && v !== '__PENDING__')
+          .map(([k, v]) => `${escapeHtml(k)}: ${fmtCell(v)}`)
+          .join('; ');
+        return `<tr>
+          <td style="text-align:center;">${idx + 1}</td>
+          <td style="text-align:center;white-space:nowrap;">${fmtDateVN(item.date)}<br/><span style="font-size:9px;color:#334155;">${escapeHtml(item.shiftType)}</span></td>
+          <td style="text-align:center;white-space:nowrap;">${escapeHtml(e.time || '')}${e.tat !== null && e.tat !== undefined ? `<br/><span style="font-size:9px;color:#475569;">${e.tat}p</span>` : ''}</td>
+          <td style="font-family:monospace;font-weight:700;white-space:nowrap;">${escapeHtml(e.sid)}</td>
+          <td style="font-weight:700;">${escapeHtml(e.name || '—')}</td>
+          <td>${escapeHtml(e.dept || '')}</td>
+          <td style="text-align:center;">${fmtCell(r.AB)}</td>
+          <td style="text-align:center;">${fmtCell(r.RSV)}</td>
+          <td style="text-align:center;">${fmtCell(r.Adeno)}</td>
+          <td style="text-align:center;">${fmtCell(r.NS1)}</td>
+          <td>${others}</td>
+          <td style="text-align:center;">${escapeHtml(e.ktv || '')}</td>
+          <td style="text-align:center;">${e.verified ? escapeHtml(e.verifier || state.verifier || 'Đã duyệt') : '<span style="color:#B45309;">Chờ</span>'}</td>
+          <td>${escapeHtml(e.note || '')}</td>
+        </tr>`;
+      }).join('');
+
+      const nowObj = new Date();
+      const dateStamp = `Hà Nội, ngày ${String(nowObj.getDate()).padStart(2, '0')} tháng ${String(nowObj.getMonth() + 1).padStart(2, '0')} năm ${nowObj.getFullYear()}`;
+      return `
+        <div class="iso-sheet iso-sheet-landscape">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1.5px solid #000;padding-bottom:6px;margin-bottom:8px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <img src="${LOGO_DATA_URI}" style="height:46px;width:auto;" alt="Logo BVNHN" />
+              <div style="font-size:11.5px;">
+                <div>SỞ Y TẾ HÀ NỘI</div>
+                <div style="font-weight:700;font-size:12.5px;">BỆNH VIỆN NHI HÀ NỘI</div>
+                <div style="font-weight:700;">KHOA XÉT NGHIỆM – BỘ PHẬN VI SINH</div>
+              </div>
+            </div>
+            <div style="text-align:center;font-size:11.5px;">
+              <div style="font-weight:700;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+              <div style="font-weight:700;text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</div>
+              <div style="margin-top:3px;font-size:10.5px;">Mã biểu mẫu: <strong>BM-VS-TN-03</strong> · Lưu trữ ISO 15189:2022</div>
+            </div>
+          </div>
+
+          <div style="text-align:center;margin:6px 0 8px;">
+            <div style="font-size:16px;font-weight:700;text-transform:uppercase;letter-spacing:0.3px;">SỔ XÉT NGHIỆM TEST NHANH VI SINH</div>
+            <div style="font-size:11.5px;margin-top:2px;">
+              Từ ngày <strong>${fmtDateVN(fromD)}</strong> đến <strong>${fmtDateVN(toD)}</strong> &nbsp;|&nbsp;
+              Ca: <strong>${shiftF === 'ALL' ? 'Tất cả các ca' : SHIFT_LABELS[shiftF]}</strong> &nbsp;|&nbsp;
+              Tổng số hồ sơ bệnh nhân: <strong>${ledgerEntries.length}</strong> &nbsp;|&nbsp;
+              In lúc: <strong>${nowStr(false)}</strong>
+            </div>
+          </div>
+
+          <table class="iso-table iso-ledger-table">
+            <thead>
+              <tr>
+                <th style="width:28px;">STT</th>
+                <th style="width:66px;">Ngày / Ca</th>
+                <th style="width:46px;">Giờ/TAT</th>
+                <th style="width:76px;">Mã SID</th>
+                <th style="min-width:120px;">Họ tên bệnh nhân</th>
+                <th style="min-width:100px;">Khoa chỉ định</th>
+                <th style="width:62px;">Cúm AB</th>
+                <th style="width:58px;">RSV</th>
+                <th style="width:58px;">Adeno</th>
+                <th style="width:58px;">NS1</th>
+                <th style="min-width:85px;">Test khác</th>
+                <th style="width:74px;">KTV TH</th>
+                <th style="width:74px;">Người duyệt</th>
+                <th style="min-width:70px;">Ghi chú</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml || '<tr><td colspan="14" style="text-align:center;font-style:italic;padding:14px;">Chưa có hồ sơ xét nghiệm trong khoảng thời gian và bộ lọc đã chọn.</td></tr>'}
+            </tbody>
+          </table>
+
+          <div style="text-align:right;font-style:italic;font-size:11px;margin-top:10px;">${dateStamp}</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-top:6px;text-align:center;font-size:11.5px;">
+            <div>
+              <div style="font-weight:700;">NGƯỜI LẬP SỔ</div>
+              <div style="font-style:italic;font-size:10.5px;">(Ký, ghi rõ họ tên)</div>
+              <div style="height:48px;"></div>
+              <div style="font-weight:700;">${escapeHtml(state.ktv || '................................')}</div>
+            </div>
+            <div>
+              <div style="font-weight:700;">PHỤ TRÁCH BỘ PHẬN</div>
+              <div style="font-style:italic;font-size:10.5px;">(Ký, ghi rõ họ tên)</div>
+              <div style="height:48px;"></div>
+              <div style="font-weight:700;">${escapeHtml(state.verifier || '................................')}</div>
+            </div>
+            <div>
+              <div style="font-weight:700;">TRƯỞNG KHOA XÉT NGHIỆM</div>
+              <div style="font-style:italic;font-size:10.5px;">(Ký, ghi rõ họ tên)</div>
+              <div style="height:48px;"></div>
+              <div style="font-weight:700;">................................</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateInlineReportPreview() {
+      const stage = document.getElementById('inlineReportPreviewStage');
+      const label = document.getElementById('inlinePreviewLabel');
+      const bSum = document.getElementById('btnPrevModeSummary');
+      const bLed = document.getElementById('btnPrevModeLedger');
+      if (!stage) return;
+      if (reportPreviewMode === 'ledger') {
+        stage.innerHTML = buildLedgerPrintHtml();
+        if (label) label.textContent = 'XEM TRƯỚC SỔ XÉT NGHIỆM ĐÓNG QUYỂN (KHỔ A4 NGANG — BM-VS-TN-03)';
+        if (bLed) bLed.className = 'px-2.5 py-1 rounded bg-amber-500 text-white font-bold';
+        if (bSum) bSum.className = 'px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold';
+      } else {
+        stage.innerHTML = buildReportPrintHtml();
+        if (label) label.textContent = 'XEM TRƯỚC BÁO CÁO THỐNG KÊ (KHỔ A4 DỌC — BM-VS-TN-02)';
+        if (bSum) bSum.className = 'px-2.5 py-1 rounded bg-nhn-blue text-white font-bold';
+        if (bLed) bLed.className = 'px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold';
+      }
+    }
+
     function renderFlexibleReport() {
       const { activeSummary } = queryFlexibleReport();
       const tbody = document.getElementById('reportPreviewBody');
       const tfoot = document.getElementById('reportPreviewFoot');
-      const inlineStage = document.getElementById('inlineReportPreviewStage');
 
       if (!activeSummary.length) {
         tbody.innerHTML = `<tr><td colspan="7" class="py-5 text-center text-slate-500">Không có dữ liệu xét nghiệm khớp bộ lọc báo cáo.</td></tr>`;
         tfoot.innerHTML = '';
-        if (inlineStage) inlineStage.innerHTML = buildReportPrintHtml();
+        updateInlineReportPreview();
         return;
       }
 
@@ -2236,7 +2655,7 @@
         <td class="py-2 px-3 text-right font-mono text-nhn-blue">${formatVnd(sVal)}</td>
       </tr>`;
 
-      if (inlineStage) inlineStage.innerHTML = buildReportPrintHtml();
+      updateInlineReportPreview();
     }
 
     function renderAuditTable() {
@@ -2269,10 +2688,20 @@
 
       document.getElementById('catalogTableBody').innerHTML = state.catalog.map(t => `
         <tr class="bg-white hover:bg-slate-50">
-          <td class="py-1.5 px-2 font-mono font-bold text-nhn-navy">${escapeHtml(t.id)}</td>
+          <td class="py-1.5 px-2 font-mono font-bold text-nhn-navy whitespace-nowrap">${escapeHtml(t.id)}</td>
           <td class="py-1.5 px-2 font-semibold">${escapeHtml(t.label)}</td>
-          <td class="py-1.5 px-2 text-center font-mono">${t.pack}</td>
-          <td class="py-1.5 px-2 text-right font-mono">${formatVnd(t.price)}</td>
+          <td class="py-1.5 px-2 text-center cell-editable">
+            <input type="number" min="1" data-cat-field="pack" data-cat-id="${escapeHtml(t.id)}" value="${t.pack}" class="w-16 px-1.5 py-0.5 text-center font-mono rounded input-editable" />
+          </td>
+          <td class="py-1.5 px-2 text-center cell-editable">
+            <input type="number" min="0" data-cat-field="initBench" data-cat-id="${escapeHtml(t.id)}" value="${t.initBench || 0}" class="w-16 px-1.5 py-0.5 text-center font-mono rounded input-editable" />
+          </td>
+          <td class="py-1.5 px-2 text-center cell-editable">
+            <input type="number" min="0" data-cat-field="initWh" data-cat-id="${escapeHtml(t.id)}" value="${t.initWh || 0}" class="w-16 px-1.5 py-0.5 text-center font-mono rounded input-editable" />
+          </td>
+          <td class="py-1.5 px-2 text-center cell-editable">
+            <input type="number" min="0" step="1000" data-cat-field="price" data-cat-id="${escapeHtml(t.id)}" value="${t.price || 0}" class="w-24 px-1.5 py-0.5 text-right font-mono rounded input-editable" />
+          </td>
           <td class="py-1.5 px-2 text-right whitespace-nowrap">
             <button data-edit-cat="${escapeHtml(t.id)}" class="px-2 py-0.5 rounded border border-slate-300 text-slate-800 font-bold hover:bg-slate-100 mr-1">Sửa</button>
             ${TOP4.includes(t.id) ? '' : `<button data-del-cat="${escapeHtml(t.id)}" class="px-2 py-0.5 rounded border border-red-300 text-red-700 font-bold hover:bg-red-50">Xóa</button>`}
@@ -2315,9 +2744,16 @@
     // =========================================================================
     // 9. REAL LIS EXCEL PARSER + AUTO-SYNC TO INDEXEDDB & BENCH
     // =========================================================================
-    function syncLisRowsIntoShiftBench(shift, rows) {
+    function syncLisRowsIntoShiftBench(shift, rows, policy = null) {
+      const conflictPolicy = policy || (document.getElementById('lisConflictPolicy') ? document.getElementById('lisConflictPolicy').value : 'merge_meta');
+      const seenInFile = new Set();
+      let inFileDup = 0;
       const grouped = {};
+
       rows.forEach(r => {
+        const fk = `${r.sid}|${r.test}`;
+        if (seenInFile.has(fk)) { inFileDup++; return; }
+        seenInFile.add(fk);
         if (!grouped[r.sid]) {
           grouped[r.sid] = { sid: r.sid, name: r.name, dept: r.dept, time: r.t2 || nowStr(), tat: r.tat, tests: {}, orderedList: [] };
         }
@@ -2325,29 +2761,55 @@
         if (!grouped[r.sid].orderedList.includes(r.test)) grouped[r.sid].orderedList.push(r.test);
       });
 
-      let added = 0, updated = 0;
+      let added = 0, updated = 0, skipped = 0, otherDayDup = 0;
       Object.values(grouped).forEach(g => {
-        const existing = shift.entries.find(e => e.sid === g.sid && !e.deleted);
-        if (!existing) {
+        const dups = findSidDuplicates(g.sid);
+        const existingSameShift = shift.entries.find(e => e.sid === g.sid && !e.deleted);
+        const existingSameDay = !existingSameShift && dups.sameDayOtherShift.length ? dups.sameDayOtherShift[0].entry : null;
+        if (dups.otherDates.length) otherDayDup++;
+
+        const targetExisting = existingSameShift || existingSameDay;
+        if (!targetExisting) {
           shift.entries.unshift({
             id: 'lis_' + g.sid + '_' + Date.now() + Math.random().toString(16).slice(2, 5),
             time: g.time, tat: g.tat, sid: g.sid, name: g.name, dept: g.dept || 'Khoa Khám Bệnh',
             results: g.tests, lisOrderedTests: g.orderedList, note: '',
-            verified: false, deleted: false, photo: null, ktv: state.ktv,
+            verified: false, deleted: false, photo: null, ktv: state.ktv, source: 'LIS',
             history: [{ time: nowStr(true), user: state.ktv, action: 'NẠP TỪ LIS', detail: `Chỉ định: ${g.orderedList.join(', ')}` }]
           });
           added++;
+        } else if (conflictPolicy === 'skip') {
+          skipped++;
+        } else if (conflictPolicy === 'overwrite_all') {
+          const prevRes = JSON.stringify(targetExisting.results || {});
+          targetExisting.name = g.name || targetExisting.name;
+          targetExisting.dept = g.dept || targetExisting.dept;
+          if (g.tat !== null) targetExisting.tat = g.tat;
+          targetExisting.lisOrderedTests = Array.from(new Set([...(targetExisting.lisOrderedTests || []), ...g.orderedList]));
+          Object.entries(g.tests).forEach(([k, v]) => {
+            if (v && v !== '__PENDING__') targetExisting.results[k] = v;
+            else if (!targetExisting.results[k]) targetExisting.results[k] = '__PENDING__';
+          });
+          targetExisting.history = targetExisting.history || [];
+          targetExisting.history.unshift({ time: nowStr(true), user: state.ktv, action: 'GHI ĐÈ TỪ LIS', detail: `Trước: ${prevRes}` });
+          updated++;
         } else {
-          // Update metadata & merge any newly added LIS tests without overwriting entered results
-          if (!existing.name && g.name) existing.name = g.name;
-          if (!existing.dept && g.dept) existing.dept = g.dept;
-          if (existing.tat === null && g.tat !== null) existing.tat = g.tat;
-          existing.lisOrderedTests = Array.from(new Set([...(existing.lisOrderedTests || []), ...g.orderedList]));
-          g.orderedList.forEach(t => { if (!existing.results[t]) existing.results[t] = '__PENDING__'; });
+          // merge_meta (default safe)
+          if (!targetExisting.name && g.name) targetExisting.name = g.name;
+          if (!targetExisting.dept && g.dept) targetExisting.dept = g.dept;
+          if (targetExisting.tat === null && g.tat !== null) targetExisting.tat = g.tat;
+          targetExisting.lisOrderedTests = Array.from(new Set([...(targetExisting.lisOrderedTests || []), ...g.orderedList]));
+          g.orderedList.forEach(t => { if (!targetExisting.results[t]) targetExisting.results[t] = '__PENDING__'; });
           updated++;
         }
       });
-      return { added, updated };
+
+      const reportBox = document.getElementById('lisDedupReportBox');
+      if (reportBox) {
+        reportBox.classList.remove('hidden');
+        reportBox.innerHTML = `Đối soát trùng lặp: <strong class="text-emerald-800">${added} mới</strong> · <strong class="text-nhn-blue">${updated} cập nhật/gộp</strong> · <strong class="text-slate-700">${skipped} bỏ qua</strong> · <strong class="text-amber-800">${inFileDup} trùng trong tệp (đã gộp)</strong>${otherDayDup ? ` · <strong class="text-red-700">${otherDayDup} SID đã có ở ngày khác</strong>` : ''}`;
+      }
+      return { added, updated, skipped, inFileDup, otherDayDup };
     }
 
     function processLisExcelWorkbook(arrayBuffer, fileName) {
@@ -2493,6 +2955,28 @@
 
       const posList = Object.entries(finalRes).filter(([, v]) => isPositiveVal(v));
       const payload = { sid, name, dept, note, results: finalRes };
+
+      // Strict Database-wide Anti-Duplicate Check when creating a new record
+      if (!editingEntryId) {
+        const dups = findSidDuplicates(sid);
+        const existingDup = dups.sameShift[0] || dups.sameDayOtherShift[0] || dups.otherDates[0];
+        if (existingDup) {
+          pendingDupAction = { payload, existingDup, posList };
+          const scopeText = dups.sameShift.length
+            ? 'trong cùng ca hiện tại'
+            : (dups.sameDayOtherShift.length ? `trong cùng ngày (${SHIFT_LABELS[existingDup.shiftType] || existingDup.shiftType})` : `ở ngày khác (${fmtDateVN(existingDup.date)})`);
+          const oldRes = Object.entries(existingDup.entry.results || {}).map(([k, v]) => `${k}: ${v === '__PENDING__' ? 'Chờ KQ' : v}`).join(', ');
+          document.getElementById('dupConflictBody').innerHTML = `
+            <div>Mã SID <strong class="font-mono text-red-800">${escapeHtml(sid)}</strong> đã tồn tại <strong>${scopeText}</strong>.</div>
+            <div class="pt-1 border-t border-red-200"><strong>Bệnh nhân cũ:</strong> ${escapeHtml(existingDup.entry.name || '—')} · ${escapeHtml(existingDup.entry.dept || '')}</div>
+            <div><strong>Kết quả cũ:</strong> ${escapeHtml(oldRes || 'Chưa có')}</div>
+            <div class="text-red-800 font-semibold">Vui lòng chọn mở sửa bản ghi cũ hoặc ghi đè rõ ràng (ghi nhận Audit Log).</div>
+          `;
+          document.getElementById('dupConflictModal').classList.remove('hidden');
+          if (window.lucide) lucide.createIcons();
+          return;
+        }
+      }
 
       if (posList.length > 0 && state.posGuardEnabled) {
         pendingPayload = payload;
@@ -2902,8 +3386,15 @@
         }
         const actId = e.target.getAttribute('data-inv-actual');
         if (actId) {
-          if (!shift.inventory[actId]) shift.inventory[actId] = { start: 0, added: 0, actual: null, whStart: 0 };
+          if (!shift.inventory[actId]) shift.inventory[actId] = { start: 0, added: 0, actual: null, diffReason: '', whStart: 0 };
           shift.inventory[actId].actual = e.target.value === '' ? null : Math.max(0, parseInt(e.target.value, 10) || 0);
+          persist(); renderInventoryTable(); return;
+        }
+        const reasonId = e.target.getAttribute('data-inv-reason');
+        if (reasonId) {
+          if (!shift.inventory[reasonId]) shift.inventory[reasonId] = { start: 0, added: 0, actual: null, diffReason: '', whStart: 0 };
+          shift.inventory[reasonId].diffReason = e.target.value.trim();
+          logAudit('GIẢI TRÌNH LỆCH', reasonId, shift.inventory[reasonId].diffReason || 'Xóa giải trình');
           persist(); renderInventoryTable();
         }
       });
@@ -2958,10 +3449,18 @@
       // Handover Shift & Carry-over
       document.getElementById('btnHandoverShift').addEventListener('click', () => {
         const shift = getShift();
-        const { totalTests, totalPos } = computeShiftUsage(shift);
+        const { counts, wasteCounts, totalTests, totalPos } = computeShiftUsage(shift);
+        const unexplained = [];
+        state.catalog.forEach(t => {
+          const inv = shift.inventory[t.id];
+          if (!inv || inv.actual === null || inv.actual === '') return;
+          const endF = inv.start + inv.added - (counts[t.id] || 0) - (wasteCounts[t.id] || 0);
+          if (Number(inv.actual) !== endF && !(inv.diffReason || '').trim()) unexplained.push(t.id);
+        });
         document.getElementById('handoverSummaryBox').innerHTML = `
           <div><strong>Ca chốt:</strong> ${fmtDateVN(state.activeDate)} — ${SHIFT_LABELS[state.activeShiftType]}</div>
           <div><strong>Sản lượng:</strong> ${totalTests} test (${totalPos} Dương tính) · ${shift.wasteLogs.length} hao hụt/IQC</div>
+          ${unexplained.length ? `<div class="mt-1 p-1.5 rounded bg-red-100 border border-red-400 text-red-900 font-bold">Lưu ý: Chưa giải trình lệch kiểm kê cho: ${escapeHtml(unexplained.join(', '))}</div>` : ''}
           <div><strong>Tự động:</strong> Lưu biên bản bàn giao ISO vào Database và chuyển tồn cuối sang ca mới.</div>
         `;
         document.getElementById('handoverNextShift').value = state.activeShiftType === 'HC' ? 'TRUC' : 'HC';
@@ -3014,10 +3513,35 @@
           'Hao hụt / IQC': r.waste, 'Giá trị (VNĐ)': (r.total + r.waste) * r.price
         })));
         const wsDet = XLSX.utils.json_to_sheet(detailRows.length ? detailRows : [{ ThongBao: 'Không có chi tiết' }]);
+        const ledgerRows = [];
+        Object.values(state.shifts || {})
+          .sort((a, b) => (a.date + a.shiftType).localeCompare(b.date + b.shiftType))
+          .forEach(sh => {
+            if (sh.date < fromD || sh.date > toD) return;
+            const shiftF = document.getElementById('repShiftFilter').value;
+            if (shiftF !== 'ALL' && sh.shiftType !== shiftF) return;
+            (sh.entries || []).filter(e => !e.deleted).forEach(e => {
+              const r = e.results || {};
+              const others = Object.entries(r).filter(([k, v]) => !TOP4.includes(k) && v && v !== '__PENDING__').map(([k, v]) => `${k}: ${v}`).join('; ');
+              ledgerRows.push({
+                'Ngày': fmtDateVN(sh.date), 'Ca': sh.shiftType, 'Giờ': e.time || '', 'TAT (phút)': e.tat ?? '',
+                'Mã SID': e.sid, 'Họ tên bệnh nhân': e.name || '', 'Khoa chỉ định': e.dept || '',
+                'Cúm AB': r.AB && r.AB !== '__PENDING__' ? r.AB : '',
+                'RSV': r.RSV && r.RSV !== '__PENDING__' ? r.RSV : '',
+                'Adeno': r.Adeno && r.Adeno !== '__PENDING__' ? r.Adeno : '',
+                'Dengue NS1': r.NS1 && r.NS1 !== '__PENDING__' ? r.NS1 : '',
+                'Test khác': others, 'KTV thực hiện': e.ktv || '',
+                'Người duyệt': e.verified ? (e.verifier || state.verifier || 'Đã duyệt') : 'Chưa duyệt',
+                'Ghi chú': e.note || ''
+              });
+            });
+          });
+        const wsLedger = XLSX.utils.json_to_sheet(ledgerRows.length ? ledgerRows : [{ ThongBao: 'Chưa có dữ liệu' }]);
         XLSX.utils.book_append_sheet(wb, wsSum, 'Tong_Hop_Theo_Test');
         XLSX.utils.book_append_sheet(wb, wsDet, 'Chi_Tiet_Benh_Nhan');
-        XLSX.writeFile(wb, `BVNHN_BaoCao_TestNhanh_${fromD}_den_${toD}.xlsx`);
-        showToast('Đã xuất báo cáo Excel (.xlsx) gồm 2 sheet Tổng hợp & Chi tiết!');
+        XLSX.utils.book_append_sheet(wb, wsLedger, 'So_Xet_Nghiem');
+        XLSX.writeFile(wb, `BVNHN_So_TestNhanh_${fromD}_den_${toD}.xlsx`);
+        showToast('Đã xuất Excel (.xlsx) gồm 3 sheet: Tổng hợp, Chi tiết & Sổ xét nghiệm!');
       });
 
       document.getElementById('btnRepExportCsv').addEventListener('click', () => {
@@ -3033,8 +3557,15 @@
         const { fromD, toD } = queryFlexibleReport();
         openPrintPreview(`Báo Cáo Thống Kê ISO 15189 (${fmtDateVN(fromD)} – ${fmtDateVN(toD)})`, buildReportPrintHtml());
       });
+      document.getElementById('btnRepPrintLedger').addEventListener('click', () => {
+        const fromD = document.getElementById('repFromDate').value || state.activeDate;
+        const toD = document.getElementById('repToDate').value || state.activeDate;
+        openPrintPreview(`Sổ Xét Nghiệm Test Nhanh ISO 15189 (${fmtDateVN(fromD)} – ${fmtDateVN(toD)})`, buildLedgerPrintHtml());
+      });
+      document.getElementById('btnPrevModeSummary').addEventListener('click', () => { reportPreviewMode = 'summary'; updateInlineReportPreview(); });
+      document.getElementById('btnPrevModeLedger').addEventListener('click', () => { reportPreviewMode = 'ledger'; updateInlineReportPreview(); });
       document.getElementById('btnInlinePrintReport').addEventListener('click', () => {
-        const htmlReport = buildReportPrintHtml();
+        const htmlReport = reportPreviewMode === 'ledger' ? buildLedgerPrintHtml() : buildReportPrintHtml();
         document.getElementById('printOnlyContainer').innerHTML = htmlReport;
         window.print();
       });
@@ -3083,6 +3614,7 @@
         document.getElementById('testModalTitle').textContent = 'Thêm loại test nhanh mới';
         document.getElementById('tmId').value = ''; document.getElementById('tmId').disabled = false;
         document.getElementById('tmLabel').value = ''; document.getElementById('tmPack').value = 25; document.getElementById('tmPrice').value = 50000;
+        document.getElementById('tmInitBench').value = 0; document.getElementById('tmInitWh').value = 0;
         document.getElementById('testCatalogModal').classList.remove('hidden');
       });
       document.getElementById('btnCloseTestModal').addEventListener('click', () => document.getElementById('testCatalogModal').classList.add('hidden'));
@@ -3091,14 +3623,23 @@
         const id = document.getElementById('tmId').value.trim(), label = document.getElementById('tmLabel').value.trim();
         const pack = Math.max(1, parseInt(document.getElementById('tmPack').value, 10) || 25);
         const price = Math.max(0, parseInt(document.getElementById('tmPrice').value, 10) || 0);
+        const initBench = Math.max(0, parseInt(document.getElementById('tmInitBench').value, 10) || 0);
+        const initWh = Math.max(0, parseInt(document.getElementById('tmInitWh').value, 10) || 0);
         if (!id || !label) { showToast('Nhập đủ Mã Test và Tên hiển thị!', 'error'); return; }
         if (editingTestId) {
           const t = state.catalog.find(x => x.id === editingTestId);
-          if (t) { t.label = label; t.pack = pack; t.price = price; }
+          if (t) {
+            t.label = label; t.pack = pack; t.price = price; t.initBench = initBench; t.initWh = initWh;
+            const sh = getShift();
+            if (!sh.inventory[t.id]) sh.inventory[t.id] = { start: initBench, added: 0, actual: null, diffReason: '', whStart: initWh };
+            else { sh.inventory[t.id].start = initBench; sh.inventory[t.id].whStart = initWh; }
+            logAudit('SỬA DANH MỤC', t.id, `QC: ${pack}, Tồn đầu: ${initBench}, Kho lẻ: ${initWh}, Giá: ${price}`);
+          }
         } else {
           if (state.catalog.some(x => x.id.toLowerCase() === id.toLowerCase())) { showToast('Mã Test đã tồn tại!', 'error'); return; }
-          state.catalog.push({ id, label, pack, price, initBench: 0, initWh: 0 });
-          getShift().inventory[id] = { start: 0, added: 0, actual: null, whStart: 0 };
+          state.catalog.push({ id, label, pack, price, initBench, initWh });
+          getShift().inventory[id] = { start: initBench, added: 0, actual: null, diffReason: '', whStart: initWh };
+          logAudit('THÊM TEST MỚI', id, `QC: ${pack}, Tồn đầu: ${initBench}, Kho lẻ: ${initWh}, Giá: ${price}`);
         }
         document.getElementById('testCatalogModal').classList.add('hidden');
         persist(); renderAll();
@@ -3113,12 +3654,253 @@
             document.getElementById('testModalTitle').textContent = `Chỉnh sửa — ${t.id}`;
             document.getElementById('tmId').value = t.id; document.getElementById('tmId').disabled = true;
             document.getElementById('tmLabel').value = t.label; document.getElementById('tmPack').value = t.pack; document.getElementById('tmPrice').value = t.price;
+            document.getElementById('tmInitBench').value = t.initBench || 0; document.getElementById('tmInitWh').value = t.initWh || 0;
             document.getElementById('testCatalogModal').classList.remove('hidden');
           }
           return;
         }
         const del = e.target.getAttribute('data-del-cat');
         if (del) { state.catalog = state.catalog.filter(x => x.id !== del); persist(); renderAll(); }
+      });
+
+      // Live SID duplicate check on input
+      document.getElementById('inputSid').addEventListener('input', e => updateSidDuplicateBanner(e.target.value));
+      document.getElementById('btnLoadDuplicateExisting').addEventListener('click', () => {
+        const banner = document.getElementById('sidDuplicateBanner');
+        const sk = banner.dataset.dupShiftKey, eid = banner.dataset.dupEntryId;
+        if (sk && state.shifts[sk]) {
+          state.activeDate = state.shifts[sk].date;
+          state.activeShiftType = state.shifts[sk].shiftType;
+          const rec = (state.shifts[sk].entries || []).find(x => x.id === eid);
+          if (rec) {
+            editingEntryId = rec.id;
+            document.getElementById('inputSid').value = rec.sid;
+            applySidLookup(rec.sid, true);
+            banner.classList.add('hidden');
+            renderAll();
+          }
+        }
+      });
+
+      // Duplicate Conflict Modal buttons
+      document.getElementById('btnDupCancel').addEventListener('click', () => {
+        pendingDupAction = null;
+        document.getElementById('dupConflictModal').classList.add('hidden');
+      });
+      document.getElementById('btnDupLoadOld').addEventListener('click', () => {
+        if (!pendingDupAction) return;
+        const { existingDup } = pendingDupAction;
+        pendingDupAction = null;
+        document.getElementById('dupConflictModal').classList.add('hidden');
+        state.activeDate = existingDup.date;
+        state.activeShiftType = existingDup.shiftType;
+        editingEntryId = existingDup.entry.id;
+        document.getElementById('inputSid').value = existingDup.entry.sid;
+        applySidLookup(existingDup.entry.sid, true);
+        renderAll();
+      });
+      document.getElementById('btnDupOverwrite').addEventListener('click', () => {
+        if (!pendingDupAction) return;
+        const { payload, existingDup } = pendingDupAction;
+        pendingDupAction = null;
+        document.getElementById('dupConflictModal').classList.add('hidden');
+        state.activeDate = existingDup.date;
+        state.activeShiftType = existingDup.shiftType;
+        editingEntryId = existingDup.entry.id;
+        commitEntry(payload, null);
+      });
+
+      // Inline Catalog Editing (QUY CÁCH, TỒN ĐẦU BÀN, KHO LẺ, ĐƠN GIÁ)
+      document.getElementById('catalogTableBody').addEventListener('change', e => {
+        const field = e.target.getAttribute('data-cat-field');
+        const cid = e.target.getAttribute('data-cat-id');
+        if (!field || !cid) return;
+        const item = state.catalog.find(x => x.id === cid);
+        if (!item) return;
+        const raw = parseInt(e.target.value, 10);
+        const val = field === 'pack' ? Math.max(1, raw || 1) : Math.max(0, raw || 0);
+        const oldVal = item[field];
+        item[field] = val;
+        // Also keep current shift inventory start/whStart aligned when admin edits initBench/initWh
+        const sh = getShift();
+        if (!sh.inventory[cid]) sh.inventory[cid] = { start: item.initBench || 0, added: 0, actual: null, diffReason: '', whStart: item.initWh || 0 };
+        if (field === 'initBench') sh.inventory[cid].start = val;
+        if (field === 'initWh') sh.inventory[cid].whStart = val;
+        logAudit('CẬP NHẬT CẤU HÌNH', cid, `Đổi ${field}: ${oldVal} → ${val}`);
+        persist(); renderInventoryTable();
+        showToast(`Đã lưu ${field} cho ${cid}: ${val}`);
+      });
+
+      document.getElementById('btnApplyCatalogToShift').addEventListener('click', () => {
+        const sh = getShift();
+        state.catalog.forEach(t => {
+          if (!sh.inventory[t.id]) sh.inventory[t.id] = { start: 0, added: 0, actual: null, diffReason: '', whStart: 0 };
+          sh.inventory[t.id].start = Number(t.initBench) || 0;
+          sh.inventory[t.id].whStart = Number(t.initWh) || 0;
+        });
+        logAudit('ÁP DỤNG TỒN ĐẦU', getShiftKey(), 'Đồng bộ Quy cách & Tồn đầu từ Danh mục vào ca hiện tại');
+        persist(); renderInventoryTable();
+        showToast('Đã áp dụng Tồn đầu bàn & Kho lẻ từ Cấu hình vào ca hiện tại!');
+      });
+
+      // Scan & Clean Duplicate SIDs across entire Database
+      document.getElementById('btnScanDedupDb').addEventListener('click', () => {
+        const seen = new Map();
+        let dupRemoved = 0;
+        Object.values(state.shifts || {}).forEach(sh => {
+          const kept = [];
+          (sh.entries || []).forEach(e => {
+            if (e.deleted) { kept.push(e); return; }
+            const key = `${sh.date}|${e.sid}`;
+            if (seen.has(key)) {
+              const target = seen.get(key);
+              Object.entries(e.results || {}).forEach(([k, v]) => {
+                if (v && v !== '__PENDING__' && (!target.results[k] || target.results[k] === '__PENDING__')) {
+                  target.results[k] = v;
+                }
+              });
+              dupRemoved++;
+            } else {
+              seen.set(key, e);
+              kept.push(e);
+            }
+          });
+          sh.entries = kept;
+        });
+        const box = document.getElementById('dedupScanResult');
+        box.classList.remove('hidden');
+        if (dupRemoved > 0) {
+          box.innerHTML = `<strong class="text-red-700">Đã phát hiện & gộp sạch ${dupRemoved} bản ghi trùng SID/ngày!</strong>`;
+          logAudit('DỌN TRÙNG DB', `${dupRemoved} bản ghi`, 'Quét & gộp tự động các SID trùng trong cùng ngày');
+          persist(); renderAll();
+        } else {
+          box.innerHTML = `<strong class="text-emerald-700">Database sạch: 0 bản ghi trùng SID trong toàn bộ ngày/ca!</strong>`;
+        }
+      });
+
+      // Database Connection Settings (Masked URL + Auto-Collapse + Passcode Gate)
+      let pendingCloudPassAction = null;
+      const setCloudFieldsCollapsed = (collapsed) => {
+        document.getElementById('cloudConfigFields').classList.toggle('hidden', collapsed);
+        document.getElementById('cloudLockedBanner').classList.toggle('hidden', !collapsed);
+        document.getElementById('btnCloudSavePing').classList.toggle('hidden', collapsed);
+        if (window.lucide) lucide.createIcons();
+      };
+      const verifyCloudPasscode = (val) => {
+        const expected = [66,86,78,72,73,72,78].map(c => String.fromCharCode(c)).join('');
+        return String(val || '').trim() === expected;
+      };
+      const openCloudPassModal = (actionType) => {
+        pendingCloudPassAction = actionType;
+        document.getElementById('cloudPasscodeInput').value = '';
+        document.getElementById('cloudPasscodeError').classList.add('hidden');
+        document.getElementById('cloudPasscodeModal').classList.remove('hidden');
+        setTimeout(() => document.getElementById('cloudPasscodeInput').focus(), 40);
+      };
+
+      const savedCfg = loadCloudCfg();
+      if (savedCfg.url) {
+        document.getElementById('cloudEndpointInput').value = savedCfg.url;
+        document.getElementById('cloudApiKeyInput').value = savedCfg.apiKey || '';
+        document.getElementById('cloudAutoSyncChk').checked = Boolean(savedCfg.autoSync);
+        updateCloudStatusUI(true, 'Đã kết nối Database');
+        setCloudFieldsCollapsed(true);
+      } else {
+        setCloudFieldsCollapsed(false);
+      }
+
+      document.getElementById('btnCloudUnlockEdit').addEventListener('click', () => openCloudPassModal('unlock'));
+      document.getElementById('btnCloudPassCancel').addEventListener('click', () => {
+        pendingCloudPassAction = null;
+        document.getElementById('cloudPasscodeModal').classList.add('hidden');
+      });
+      const submitCloudPass = () => {
+        const entered = document.getElementById('cloudPasscodeInput').value;
+        if (!verifyCloudPasscode(entered)) {
+          document.getElementById('cloudPasscodeError').classList.remove('hidden');
+          document.getElementById('cloudPasscodeInput').focus();
+          return;
+        }
+        document.getElementById('cloudPasscodeModal').classList.add('hidden');
+        if (pendingCloudPassAction === 'disconnect') {
+          localStorage.removeItem(CLOUD_CFG_KEY);
+          document.getElementById('cloudEndpointInput').value = '';
+          document.getElementById('cloudApiKeyInput').value = '';
+          document.getElementById('cloudAutoSyncChk').checked = false;
+          updateCloudStatusUI(false);
+          setCloudFieldsCollapsed(false);
+          showToast('Đã ngắt kết nối và chuyển về chế độ cục bộ IndexedDB!');
+        } else {
+          setCloudFieldsCollapsed(false);
+          document.getElementById('cloudEndpointInput').value = '';
+          document.getElementById('cloudEndpointInput').focus();
+          showToast('Đã mở khóa. Vui lòng nhập link Database mới và nhấn Lưu & Kiểm tra kết nối.');
+        }
+        pendingCloudPassAction = null;
+      };
+      document.getElementById('btnCloudPassConfirm').addEventListener('click', submitCloudPass);
+      document.getElementById('cloudPasscodeInput').addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); submitCloudPass(); }
+      });
+
+      document.getElementById('btnCloudSavePing').addEventListener('click', async () => {
+        const url = document.getElementById('cloudEndpointInput').value.trim();
+        const apiKey = document.getElementById('cloudApiKeyInput').value.trim();
+        const autoSync = document.getElementById('cloudAutoSyncChk').checked;
+        if (!url) { showToast('Vui lòng dán link kết nối Database!', 'error'); return; }
+        saveCloudCfg({ url, apiKey, autoSync });
+        try {
+          const r = await callCloudApi('ping');
+          if (r && r.ok) {
+            updateCloudStatusUI(true, `Đã kết nối: ${r.dbName || 'Database'}`);
+            setCloudFieldsCollapsed(true);
+            showToast(`Kết nối thành công tới ${r.dbName || 'Database'} (v${r.version})! Link đã được ẩn bảo mật.`);
+          } else {
+            updateCloudStatusUI(false, 'Lỗi kết nối Database');
+            setCloudFieldsCollapsed(false);
+            showToast(r.error || 'Không thể kết nối Database!', 'error');
+          }
+        } catch (err) {
+          updateCloudStatusUI(false, 'Lỗi mạng / CORS');
+          setCloudFieldsCollapsed(false);
+          showToast('Kiểm tra lại link kết nối Database (Deploy: Anyone)!', 'error');
+        }
+      });
+      document.getElementById('btnCloudPushAll').addEventListener('click', async () => {
+        try {
+          const r = await callCloudApi('push_full_state', { state, user: state.ktv });
+          if (r && r.ok) {
+            document.getElementById('cloudLastSyncText').textContent = `Đẩy lên lúc ${nowStr(false)} (${r.stats.entries} hồ sơ)`;
+            updateCloudStatusUI(true, 'Đã kết nối Database');
+            showToast(`Đã đẩy ${r.stats.entries} hồ sơ & ${r.stats.lisRows} dòng LIS lên Database!`);
+          } else {
+            showToast(r.error || 'Lỗi đẩy dữ liệu!', 'error');
+          }
+        } catch (err) { showToast('Lỗi kết nối khi đẩy dữ liệu!', 'error'); }
+      });
+      document.getElementById('btnCloudPullAll').addEventListener('click', async () => {
+        try {
+          const r = await callCloudApi('pull_all');
+          if (r && r.ok && r.data) {
+            if (r.data.catalog && r.data.catalog.length) state.catalog = r.data.catalog;
+            if (r.data.staffList && r.data.staffList.length) state.staffList = r.data.staffList;
+            if (r.data.shifts && Object.keys(r.data.shifts).length) state.shifts = r.data.shifts;
+            if (Array.isArray(r.data.handoverRecords)) state.handoverRecords = r.data.handoverRecords;
+            if (Array.isArray(r.data.auditLogs)) state.auditLogs = r.data.auditLogs;
+            saveStateToDb(state);
+            document.getElementById('cloudLastSyncText').textContent = `Kéo về lúc ${nowStr(false)}`;
+            updateCloudStatusUI(true, 'Đã kết nối Database');
+            renderAll();
+            showToast('Đã đồng bộ dữ liệu mới nhất từ Database!');
+          } else {
+            showToast(r.error || 'Lỗi kéo dữ liệu!', 'error');
+          }
+        } catch (err) { showToast('Lỗi kết nối khi kéo dữ liệu!', 'error'); }
+      });
+      document.getElementById('btnCloudDisconnect').addEventListener('click', () => {
+        const cfg = loadCloudCfg();
+        if (!cfg.url) return;
+        openCloudPassModal('disconnect');
       });
 
       renderAll();
