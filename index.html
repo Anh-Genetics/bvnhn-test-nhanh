@@ -89,35 +89,43 @@
       overflow-x: auto;
     }
     .iso-sheet {
+      box-sizing: border-box;
       background: #FFFFFF;
       color: #000000;
       width: 100%;
       max-width: 794px;
       margin: 0 auto;
-      padding: 28px 32px;
+      padding: 28px 34px;
       box-shadow: 0 12px 32px rgba(15, 23, 42, 0.38);
       border-radius: 2px;
       font-family: 'Times New Roman', Times, serif;
       line-height: 1.38;
+      overflow: hidden;
+    }
+    .iso-sheet *, .iso-sheet *::before, .iso-sheet *::after {
+      box-sizing: border-box;
     }
     table.iso-table {
       width: 100%;
+      table-layout: fixed;
       border-collapse: collapse;
-      font-size: 12px;
+      font-size: 11.5px;
       margin-top: 8px;
       margin-bottom: 10px;
     }
     table.iso-table th, table.iso-table td {
       border: 1px solid #1E293B;
-      padding: 5px 7px;
+      padding: 5px 6px;
       color: #000000;
       vertical-align: middle;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
     }
     table.iso-table thead th {
       background: #E2E8F0;
       font-weight: 700;
       text-align: center;
-      white-space: nowrap;
+      line-height: 1.25;
     }
     table.iso-table tbody tr:nth-child(even) {
       background: #F8FAFC;
@@ -135,26 +143,36 @@
     .iso-kpi-strip {
       display: grid;
       grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 6px;
-      margin: 10px 0 12px;
+      gap: 8px;
+      margin: 12px 0 14px;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }
     .iso-kpi-box {
       border: 1px solid #334155;
       background: #F8FAFC;
-      padding: 5px 8px;
+      padding: 6px 8px;
       text-align: center;
+      border-radius: 2px;
     }
-    .iso-kpi-label { font-size: 10.5px; color: #334155; text-transform: uppercase; }
+    .iso-kpi-label { font-size: 10px; color: #334155; text-transform: uppercase; letter-spacing: 0.2px; }
     .iso-kpi-val { font-size: 14px; font-weight: 700; color: #000000; margin-top: 2px; }
+    .iso-sig-block {
+      break-inside: avoid;
+      page-break-inside: avoid;
+      margin-top: 14px;
+      padding-right: 4px;
+    }
 
     #printOnlyContainer { display: none; }
     .iso-sheet-landscape {
       max-width: 1122px !important;
-      padding: 20px 24px !important;
+      padding: 22px 26px !important;
     }
     .iso-ledger-table th, .iso-ledger-table td {
-      font-size: 10.5px !important;
-      padding: 4px 5px !important;
+      font-size: 10px !important;
+      padding: 4px 4px !important;
+      line-height: 1.28;
     }
     .diff-reason-alert {
       background: #FEF2F2 !important;
@@ -162,19 +180,42 @@
       color: #7F1D1D !important;
       font-weight: 600 !important;
     }
-    @page portrait-page { size: A4 portrait; margin: 12mm 12mm 14mm 16mm; }
-    @page landscape-page { size: A4 landscape; margin: 10mm 10mm 12mm 12mm; }
+    @page { size: A4 portrait; margin: 12mm 13mm 14mm 16mm; }
     @media print {
+      html, body {
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #FFFFFF !important;
+      }
       body > *:not(#printOnlyContainer) { display: none !important; }
-      #printOnlyContainer { display: block !important; background: #FFFFFF !important; color: #000000 !important; padding: 0; margin: 0; }
-      #printOnlyContainer .iso-sheet { box-shadow: none !important; max-width: none !important; padding: 0 !important; margin: 0 !important; page: portrait-page; }
-      #printOnlyContainer .iso-sheet-landscape { page: landscape-page; }
-      table.iso-table th, table.iso-table tfoot td, .iso-kpi-box, .iso-waste-red {
+      #printOnlyContainer {
+        display: block !important;
+        width: 100% !important;
+        background: #FFFFFF !important;
+        color: #000000 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      #printOnlyContainer .iso-sheet {
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 2mm 2.5mm !important;
+        margin: 0 auto !important;
+        overflow: visible !important;
+      }
+      #printOnlyContainer .iso-sheet-landscape {
+        padding: 1.5mm 2mm !important;
+      }
+      #printOnlyContainer * {
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
+        color-adjust: exact !important;
       }
       table.iso-table thead { display: table-header-group; }
-      table.iso-table tr { break-inside: avoid; }
+      table.iso-table tr { break-inside: avoid; page-break-inside: avoid; }
     }
   </style>
 </head>
@@ -2336,7 +2377,20 @@
       };
     }
 
+    function applyPrintPageOrientation(isLandscape) {
+      let st = document.getElementById('dynamicPrintPage');
+      if (!st) {
+        st = document.createElement('style');
+        st.id = 'dynamicPrintPage';
+        document.head.appendChild(st);
+      }
+      st.textContent = isLandscape
+        ? '@page { size: A4 landscape; margin: 10mm 11mm 12mm 11mm; }'
+        : '@page { size: A4 portrait; margin: 12mm 13mm 14mm 16mm; }';
+    }
+
     function openPrintPreview(title, htmlContent) {
+      applyPrintPageOrientation(String(htmlContent || '').includes('iso-sheet-landscape'));
       document.getElementById('printPreviewTitle').textContent = title;
       document.getElementById('printPreviewBody').innerHTML = htmlContent;
       document.getElementById('printOnlyContainer').innerHTML = htmlContent;
@@ -2510,14 +2564,14 @@
           <table class="iso-table">
             <thead>
               <tr>
-                <th style="width:38px;">STT</th>
-                <th>Loại xét nghiệm test nhanh</th>
-                <th style="width:65px;">Tổng lượt</th>
-                <th style="width:65px;">Âm tính</th>
-                <th style="width:72px;">Dương tính</th>
-                <th style="width:68px;">Tỷ lệ (+)</th>
-                <th style="width:76px;">Hỏng/IQC</th>
-                <th style="width:105px;">Giá trị vật tư</th>
+                <th style="width:6%;">STT</th>
+                <th style="width:32%;">Loại xét nghiệm test nhanh</th>
+                <th style="width:9%;">Tổng lượt</th>
+                <th style="width:9%;">Âm tính</th>
+                <th style="width:10.5%;">Dương tính</th>
+                <th style="width:9.5%;">Tỷ lệ (+)</th>
+                <th style="width:10%;">Hỏng/IQC</th>
+                <th style="width:14%;">Giá trị vật tư</th>
               </tr>
             </thead>
             <tbody>
@@ -2538,8 +2592,9 @@
 
           ${deptSection}
 
-          <div style="text-align:right;font-style:italic;font-size:12px;margin-top:16px;">${dateStamp}</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-top:8px;text-align:center;font-size:12px;">
+          <div class="iso-sig-block">
+            <div style="text-align:right;font-style:italic;font-size:12px;margin-bottom:8px;">${dateStamp}</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;text-align:center;font-size:12px;">
             <div>
               <div style="font-weight:700;">NGƯỜI LẬP BIỂU</div>
               <div style="font-style:italic;font-size:11px;">(Ký, ghi rõ họ tên)</div>
@@ -2557,6 +2612,7 @@
               <div style="font-style:italic;font-size:11px;">(Ký, ghi rõ họ tên)</div>
               <div style="height:58px;"></div>
               <div style="font-weight:700;">................................</div>
+            </div>
             </div>
           </div>
         </div>
@@ -2652,20 +2708,20 @@
           <table class="iso-table iso-ledger-table">
             <thead>
               <tr>
-                <th style="width:28px;">STT</th>
-                <th style="width:66px;">Ngày / Ca</th>
-                <th style="width:46px;">Giờ/TAT</th>
-                <th style="width:76px;">Mã SID</th>
-                <th style="min-width:120px;">Họ tên bệnh nhân</th>
-                <th style="min-width:100px;">Khoa chỉ định</th>
-                <th style="width:62px;">Cúm AB</th>
-                <th style="width:58px;">RSV</th>
-                <th style="width:58px;">Adeno</th>
-                <th style="width:58px;">NS1</th>
-                <th style="min-width:85px;">Test khác</th>
-                <th style="width:74px;">KTV TH</th>
-                <th style="width:74px;">Người duyệt</th>
-                <th style="min-width:70px;">Ghi chú</th>
+                <th style="width:3.2%;">STT</th>
+                <th style="width:7.2%;">Ngày / Ca</th>
+                <th style="width:5.0%;">Giờ / TAT</th>
+                <th style="width:7.5%;">Mã SID</th>
+                <th style="width:13.0%;">Họ tên bệnh nhân</th>
+                <th style="width:11.0%;">Khoa chỉ định</th>
+                <th style="width:5.6%;">Cúm AB</th>
+                <th style="width:4.8%;">RSV</th>
+                <th style="width:4.8%;">Adeno</th>
+                <th style="width:6.4%;">NS1</th>
+                <th style="width:8.0%;">Test khác</th>
+                <th style="width:8.5%;">KTV TH</th>
+                <th style="width:7.5%;">Người duyệt</th>
+                <th style="width:7.5%;">Ghi chú</th>
               </tr>
             </thead>
             <tbody>
@@ -2673,8 +2729,9 @@
             </tbody>
           </table>
 
-          <div style="text-align:right;font-style:italic;font-size:11px;margin-top:10px;">${dateStamp}</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-top:6px;text-align:center;font-size:11.5px;">
+          <div class="iso-sig-block">
+            <div style="text-align:right;font-style:italic;font-size:11px;margin-bottom:6px;">${dateStamp}</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;text-align:center;font-size:11.5px;">
             <div>
               <div style="font-weight:700;">NGƯỜI LẬP SỔ</div>
               <div style="font-style:italic;font-size:10.5px;">(Ký, ghi rõ họ tên)</div>
@@ -2692,6 +2749,7 @@
               <div style="font-style:italic;font-size:10.5px;">(Ký, ghi rõ họ tên)</div>
               <div style="height:48px;"></div>
               <div style="font-weight:700;">................................</div>
+            </div>
             </div>
           </div>
         </div>
@@ -3719,7 +3777,9 @@
       document.getElementById('btnPrevModeSummary').addEventListener('click', () => { reportPreviewMode = 'summary'; updateInlineReportPreview(); });
       document.getElementById('btnPrevModeLedger').addEventListener('click', () => { reportPreviewMode = 'ledger'; updateInlineReportPreview(); });
       document.getElementById('btnInlinePrintReport').addEventListener('click', () => {
-        const htmlReport = reportPreviewMode === 'ledger' ? buildLedgerPrintHtml() : buildReportPrintHtml();
+        const isLand = reportPreviewMode === 'ledger';
+        applyPrintPageOrientation(isLand);
+        const htmlReport = isLand ? buildLedgerPrintHtml() : buildReportPrintHtml();
         document.getElementById('printOnlyContainer').innerHTML = htmlReport;
         window.print();
       });
