@@ -1501,6 +1501,10 @@
       return `${state.activeDate}__${state.activeShiftType}`;
     }
 
+    function getShiftKey(date = state.activeDate, shiftType = state.activeShiftType) {
+      return `${date}__${shiftType}`;
+    }
+
     function getShift(date = state.activeDate, shiftType = state.activeShiftType) {
       const k = `${date}__${shiftType}`;
       if (!state.shifts[k]) {
@@ -2020,7 +2024,8 @@
 
       const savedBox = document.getElementById('lisSavedStatusBox');
       if (shift.lisMeta && shift.lisMeta.savedAt) {
-        savedBox.classList.remove('hidden');
+        savedBox.classList.remove('hidden', 'border-red-300', 'bg-red-50', 'text-red-900');
+        savedBox.classList.add('border-emerald-300', 'bg-emerald-50', 'text-emerald-900');
         document.getElementById('lisSavedStatusText').textContent =
           `Đã lưu vào Database IndexedDB (${shift.lisRows.length} lượt test nhanh · tệp "${shift.lisMeta.fileName || 'Dán tay'}" · lúc ${shift.lisMeta.savedAt})`;
       } else {
@@ -2881,6 +2886,7 @@
         if (otherDateSet.has(g.sid)) otherDayDup++;
 
         const targetExisting = existingSameShift || existingSameDay;
+        if (!Array.isArray(shift.entries)) shift.entries = [];
         if (!targetExisting) {
           shift.entries.unshift({
             id: 'lis_' + g.sid + '_' + Date.now() + Math.random().toString(16).slice(2, 5),
@@ -2925,7 +2931,8 @@
     }
 
     function processLisExcelWorkbook(arrayBuffer, fileName) {
-      if (typeof XLSX === 'undefined') { showToast('Thư viện Excel chưa tải xong!', 'error'); return; }
+      if (typeof XLSX === 'undefined') { showToast('Thư viện Excel chưa tải xong! Vui lòng kiểm tra kết nối mạng và tải lại trang.', 'error'); return; }
+      try {
       const wb = XLSX.read(arrayBuffer, { type: 'array' });
       const ws = wb.Sheets[wb.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
@@ -3002,6 +3009,17 @@
         }).catch(() => {});
       }
       showToast(`Đã nạp ${parsed.length} test nhanh (${syncStats.added} BN mới, ${syncStats.updated} cập nhật) sang Bàn Nhập Nhanh!`);
+      } catch (err) {
+        console.error('LIS Excel import error:', err);
+        const savedBox = document.getElementById('lisSavedStatusBox');
+        const savedText = document.getElementById('lisSavedStatusText');
+        if (savedBox && savedText) {
+          savedBox.classList.remove('hidden', 'border-emerald-300', 'bg-emerald-50', 'text-emerald-900');
+          savedBox.classList.add('border-red-300', 'bg-red-50', 'text-red-900');
+          savedText.textContent = `Lỗi nạp tệp "${fileName}": ${err && err.message ? err.message : err}`;
+        }
+        showToast(`Lỗi đọc tệp Excel: ${err && err.message ? err.message : err}`, 'error');
+      }
     }
 
     // =========================================================================
@@ -3432,11 +3450,13 @@
         const ext = file.name.split('.').pop().toLowerCase();
         if (ext === 'xlsx' || ext === 'xls') {
           const r = new FileReader();
+          r.onerror = () => showToast('Không thể đọc tệp Excel từ máy tính!', 'error');
           r.onload = ev => processLisExcelWorkbook(ev.target.result, file.name);
           r.readAsArrayBuffer(file);
         } else {
           const r = new FileReader();
-          r.onload = ev => {
+          r.onerror = () => showToast('Không thể đọc tệp văn bản/CSV từ máy tính!', 'error');
+          r.onload = ev => { try {
             const lines = (ev.target.result || '').trim().split(/\r?\n/).filter(l => l.trim());
             const parsed = [];
             let ignored = 0;
@@ -3457,7 +3477,10 @@
             logAudit('NẠP LIS (CSV)', `${parsed.length} test`, `Lưu DB & thêm ${syncStats.added} BN mới`);
             persist(); renderAll();
             showToast(`Đã lưu ${parsed.length} test vào IndexedDB!`);
-          };
+          } catch (err) {
+            console.error('LIS CSV import error:', err);
+            showToast(`Lỗi đọc tệp CSV: ${err && err.message ? err.message : err}`, 'error');
+          } };
           r.readAsText(file);
         }
       });
