@@ -12,6 +12,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="./config.js" onerror="void 0"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -918,9 +919,19 @@
               <i data-lucide="lock" class="w-4 h-4 text-emerald-700 shrink-0"></i>
               <span>Link kết nối Database đã được <strong>ẩn & khóa bảo mật</strong> (••••••••••••••••).</span>
             </div>
-            <button id="btnCloudUnlockEdit" type="button" class="px-3 py-1 rounded border border-amber-500 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold flex items-center gap-1.5">
-              <i data-lucide="key-round" class="w-3.5 h-3.5"></i> Cập nhật link mới
-            </button>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="btnCopyShareDbLink" type="button" title="Tạo đường dẫn tự động kết nối để gửi Zalo/Email cho KTV (không cần cài đặt)"
+                class="px-3 py-1 rounded bg-nhn-blue hover:bg-nhn-dark text-white font-bold flex items-center gap-1.5">
+                <i data-lucide="share-2" class="w-3.5 h-3.5"></i> Sao chép link gửi KTV
+              </button>
+              <button id="btnDownloadConfigJs" type="button" title="Tải tệp config.js để đặt cạnh index.html trên GitHub Pages — mọi KTV mở link chính sẽ tự kết nối vĩnh viễn"
+                class="px-3 py-1 rounded bg-nhn-navy hover:bg-nhn-blue text-white font-bold flex items-center gap-1.5">
+                <i data-lucide="file-code-2" class="w-3.5 h-3.5"></i> Tải config.js (GitHub)
+              </button>
+              <button id="btnCloudUnlockEdit" type="button" class="px-3 py-1 rounded border border-amber-500 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold flex items-center gap-1.5">
+                <i data-lucide="key-round" class="w-3.5 h-3.5"></i> Cập nhật link mới
+              </button>
+            </div>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
@@ -1276,9 +1287,54 @@
     let reportPreviewMode = 'summary'; // 'summary' | 'ledger'
     let pendingDupAction = null;
 
+    function safeB64Encode(str) {
+      try { return btoa(unescape(encodeURIComponent(String(str || '')))); } catch (_) { return ''; }
+    }
+    function safeB64Decode(b64) {
+      try { return decodeURIComponent(escape(atob(String(b64 || '')))); } catch (_) { return ''; }
+    }
+    function hydrateCloudCfgFromUrlAndShared() {
+      // 1) One-click share link (?db=<base64>&k=<base64_optional>)
+      try {
+        const params = new URLSearchParams(window.location.search || '');
+        const dbParam = params.get('db');
+        if (dbParam) {
+          const decodedUrl = safeB64Decode(dbParam).trim();
+          const decodedKey = params.get('k') ? safeB64Decode(params.get('k')).trim() : '';
+          if (decodedUrl && /^https?:\/\//i.test(decodedUrl)) {
+            saveCloudCfg({ url: decodedUrl, apiKey: decodedKey, autoSync: true });
+            // Clean URL bar so KTV never sees or accidentally shares raw config params
+            try {
+              const cleanUrl = window.location.pathname + (window.location.hash || '');
+              window.history.replaceState({}, document.title, cleanUrl);
+            } catch (_) {}
+          }
+        }
+      } catch (_) {}
+      // 2) Fallback to shared config.js deployed alongside index.html on GitHub Pages
+      try {
+        const existing = JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || '{}');
+        if (!existing.url && window.BVNHN_DEFAULT_DB_CFG && window.BVNHN_DEFAULT_DB_CFG.b64Url) {
+          const defUrl = safeB64Decode(window.BVNHN_DEFAULT_DB_CFG.b64Url).trim();
+          const defKey = window.BVNHN_DEFAULT_DB_CFG.b64Key ? safeB64Decode(window.BVNHN_DEFAULT_DB_CFG.b64Key).trim() : '';
+          if (defUrl && /^https?:\/\//i.test(defUrl)) {
+            saveCloudCfg({ url: defUrl, apiKey: defKey, autoSync: true });
+          }
+        }
+      } catch (_) {}
+    }
     function loadCloudCfg() {
       try {
-        return JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || '{}');
+        const local = JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || '{}');
+        if (local && local.url) return local;
+        if (window.BVNHN_DEFAULT_DB_CFG && window.BVNHN_DEFAULT_DB_CFG.b64Url) {
+          const defUrl = safeB64Decode(window.BVNHN_DEFAULT_DB_CFG.b64Url).trim();
+          const defKey = window.BVNHN_DEFAULT_DB_CFG.b64Key ? safeB64Decode(window.BVNHN_DEFAULT_DB_CFG.b64Key).trim() : '';
+          if (defUrl && /^https?:\/\//i.test(defUrl)) {
+            return { url: defUrl, apiKey: defKey, autoSync: true };
+          }
+        }
+        return local;
       } catch (_) { return {}; }
     }
     function saveCloudCfg(cfg) {
@@ -4039,6 +4095,7 @@
         if (window.lucide) lucide.createIcons();
       });
 
+      hydrateCloudCfgFromUrlAndShared();
       const savedCfg = loadCloudCfg();
       document.getElementById('cloudAutoSyncChk').checked = savedCfg.autoSync !== false;
       if (savedCfg.url) {
@@ -4050,6 +4107,34 @@
         setCloudFieldsCollapsed(false);
       }
 
+      document.getElementById('btnCopyShareDbLink').addEventListener('click', async () => {
+        const cfg = loadCloudCfg();
+        if (!cfg.url) { showToast('Chưa kết nối Database để tạo link chia sẻ!', 'warn'); return; }
+        const base = `${window.location.origin}${window.location.pathname}`;
+        const shareUrl = `${base}?db=${encodeURIComponent(safeB64Encode(cfg.url))}${cfg.apiKey ? `&k=${encodeURIComponent(safeB64Encode(cfg.apiKey))}` : ''}`;
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          showToast('Đã sao chép link gửi KTV! KTV mở link 1 lần sẽ tự kết nối & tải dữ liệu.');
+        } catch (_) {
+          window.prompt('Sao chép đường dẫn này gửi cho KTV (tự động kết nối Database):', shareUrl);
+        }
+      });
+      document.getElementById('btnDownloadConfigJs').addEventListener('click', () => {
+        const cfg = loadCloudCfg();
+        if (!cfg.url) { showToast('Chưa kết nối Database để xuất config.js!', 'warn'); return; }
+        const content = [
+          '// Cau hinh ket noi Database dung chung cho toan bo KTV BVNHN',
+          '// Dat tep nay cung thu muc voi index.html tren GitHub Pages.',
+          'window.BVNHN_DEFAULT_DB_CFG = {',
+          `  b64Url: ${JSON.stringify(safeB64Encode(cfg.url))},`,
+          `  b64Key: ${JSON.stringify(cfg.apiKey ? safeB64Encode(cfg.apiKey) : '')},`,
+          '  autoSync: true',
+          '};',
+          ''
+        ].join('\n');
+        downloadFile('config.js', content, 'application/javascript;charset=utf-8');
+        showToast('Đã tải tệp config.js! Đẩy lên cùng thư mục index.html trên GitHub để mọi KTV tự kết nối.');
+      });
       document.getElementById('btnCloudUnlockEdit').addEventListener('click', () => openCloudPassModal('unlock'));
       document.getElementById('btnCloudPassCancel').addEventListener('click', () => {
         pendingCloudPassAction = null;
