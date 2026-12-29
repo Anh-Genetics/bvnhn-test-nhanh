@@ -584,7 +584,7 @@
 
           <div class="space-y-2 pt-2 border-t border-slate-200">
             <label for="lisPasteArea" class="block text-xs font-bold text-slate-900">2. Hoặc dán nhanh bảng từ LIS (Cột: SID, Tên xét nghiệm, Kết quả)</label>
-            <textarea id="lisPasteArea" rows="4" placeholder="17778327&#9;[DV] Influenza virus A, B test nhanh&#9;A (+)&#10;17778327&#9;[DV] Virus test nhanh (RSV)&#9;Âm tính"
+            <textarea id="lisPasteArea" rows="4" placeholder="VD: <Mã SID>&#9;[DV] Influenza virus A, B test nhanh&#9;A (+)&#10;<Mã SID>&#9;[DV] Virus test nhanh (RSV)&#9;Âm tính"
               class="w-full p-2 rounded border border-slate-300 font-mono text-xs bg-slate-50 text-slate-900 focus:bg-white focus:outline-none focus:border-nhn-blue"></textarea>
             <div class="flex items-center gap-2">
               <button id="btnParseLisPaste" class="flex-1 py-2 rounded bg-nhn-navy hover:bg-nhn-blue text-white text-xs font-bold">Phân tích, Lưu DB & Đối soát</button>
@@ -836,7 +836,7 @@
       <!-- Charts -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div class="bg-white border border-slate-300 rounded-md p-4">
-          <h3 class="text-sm font-extrabold text-slate-900">Phân Bố Tải Lượng Theo Giờ (Chuẩn Tháng 11/2026)</h3>
+          <h3 class="text-sm font-extrabold text-slate-900">Phân Bố Tải Lượng Theo Giờ (Dữ Liệu Thực Tế)</h3>
           <p class="text-xs text-slate-600 mb-2">Khung giờ cao điểm sáng 09h00–12h00 (tô đỏ) cần xoay tua KTV đọc mỗi 2 giờ</p>
           <div class="relative h-64"><canvas id="hourlyChart"></canvas></div>
         </div>
@@ -1120,7 +1120,7 @@
         </div>
         <div>
           <label class="block font-bold text-slate-900 mb-1">Ghi chú / SID liên quan</label>
-          <input id="wasteNoteInput" type="text" placeholder="VD: SID 17778327 kiểm tra lại..." class="w-full px-3 py-1.5 rounded border border-slate-300 text-slate-900" />
+          <input id="wasteNoteInput" type="text" placeholder="VD: Ghi chú mã SID cần kiểm tra lại..." class="w-full px-3 py-1.5 rounded border border-slate-300 text-slate-900" />
         </div>
         <div class="flex justify-end gap-2 pt-1">
           <button id="btnCancelWaste" class="px-3.5 py-1.5 rounded border border-slate-300 bg-white text-slate-800 font-bold">Hủy</button>
@@ -1392,34 +1392,9 @@
       CHIEU: 'Ca Chiều (12h00–18h00)'
     };
 
-    const DEFAULT_CATALOG = [
-      { id: 'AB', label: 'Cúm A/B (AB)', pack: 50, price: 50000, initBench: 34, initWh: 400 },
-      { id: 'RSV', label: 'RSV', pack: 25, price: 63000, initBench: 29, initWh: 125 },
-      { id: 'Adeno', label: 'Adeno', pack: 25, price: 50000, initBench: 44, initWh: 200 },
-      { id: 'NS1', label: 'Dengue NS1', pack: 25, price: 50000, initBench: 39, initWh: 175 },
-      { id: 'Dengue IgM/IgG', label: 'Dengue IgM/IgG', pack: 25, price: 50000, initBench: 26, initWh: 25 },
-      { id: 'EV71', label: 'EV71 IgM/IgG', pack: 25, price: 50000, initBench: 23, initWh: 25 },
-      { id: 'Rota', label: 'Rotavirus', pack: 25, price: 50000, initBench: 18, initWh: 25 },
-      { id: 'Noro', label: 'Norovirus', pack: 40, price: 102000, initBench: 27, initWh: 50 },
-      { id: 'HIV', label: 'HIV', pack: 40, price: 50000, initBench: 100, initWh: 0 },
-      { id: 'S.pneumoniae', label: 'S.pneumoniae', pack: 22, price: 190000, initBench: 2, initWh: 44 },
-      { id: 'Syphilis', label: 'Treponema pallidum (Syphilis)', pack: 25, price: 50000, initBench: 25, initWh: 0 },
-      { id: 'TB', label: 'TB', pack: 25, price: 50000, initBench: 30, initWh: 0 },
-      { id: 'FOB', label: 'FOB', pack: 25, price: 50000, initBench: 12, initWh: 50 },
-      { id: 'Strep A', label: 'Strep A', pack: 25, price: 50000, initBench: 4, initWh: 125 },
-      { id: 'Covid', label: 'SARS-CoV-2 Ag (Covid)', pack: 25, price: 50000, initBench: 25, initWh: 125 },
-      { id: 'HCV', label: 'HCV', pack: 25, price: 50000, initBench: 15, initWh: 40 },
-      { id: 'HbsAg', label: 'HBsAg', pack: 25, price: 50000, initBench: 6, initWh: 0 },
-      { id: 'HP', label: 'HP', pack: 25, price: 50000, initBench: 0, initWh: 0 }
-    ];
-
-    const DEFAULT_STAFF = [
-      'Đỗ Văn Lương', 'Nguyễn Khánh Ly', 'Nguyễn Thị Hải Vân', 'Nguyễn Đăng Long',
-      'Nguyễn Thị Thanh Huyền', 'Nguyễn Duy Minh Đức', 'Phạm Tuấn Anh', 'Hoàng Thị Lan', 'Nguyễn Văn Chiến'
-    ];
-
+    // Danh mục xét nghiệm (DM_TEST) và nhân sự (NHAN_SU) được nạp trực tiếp từ Database (Google Sheets MasterDB).
+    // Không nhúng dữ liệu mẫu/demo trong mã nguồn giao diện.
     const TOP4 = ['AB', 'RSV', 'Adeno', 'NS1'];
-    const NOV_HOURLY_COUNTS = [162, 102, 55, 55, 71, 40, 73, 104, 247, 596, 758, 626, 382, 152, 284, 464, 423, 389, 257, 251, 237, 269, 178, 195];
 
     // =========================================================================
     // 2. INDEXEDDB ENGINE (Multi-Shift Persistent Database)
@@ -1517,16 +1492,16 @@
     }
 
     function createDefaultState() {
-      const catalog = JSON.parse(JSON.stringify(DEFAULT_CATALOG));
+      const catalog = [];
       const d = todayIso();
       const firstKey = `${d}__HC`;
       return {
         activeDate: d,
         activeShiftType: 'HC',
-        ktv: 'Đỗ Văn Lương',
-        verifier: 'Nguyễn Khánh Ly',
+        ktv: '',
+        verifier: '',
         posGuardEnabled: true,
-        staffList: [...DEFAULT_STAFF],
+        staffList: [],
         catalog,
         shifts: {
           [firstKey]: createEmptyShift(d, 'HC', catalog)
@@ -1754,8 +1729,16 @@
       ['activeKtv', 'activeVerifier', 'handoverReceiver'].forEach(id => {
         const sel = document.getElementById(id);
         const cur = id === 'activeKtv' ? state.ktv : (id === 'activeVerifier' ? state.verifier : sel.value);
-        sel.innerHTML = state.staffList.map(n => `<option value="${escapeHtml(n)}" class="text-slate-900">${escapeHtml(n)}</option>`).join('');
-        if (cur && state.staffList.includes(cur)) sel.value = cur;
+        if (!state.staffList.length) {
+          sel.innerHTML = '<option value="" class="text-slate-500">-- Chưa có nhân sự (Kéo từ DB) --</option>';
+          sel.value = '';
+        } else {
+          sel.innerHTML = state.staffList.map(n => `<option value="${escapeHtml(n)}" class="text-slate-900">${escapeHtml(n)}</option>`).join('');
+          if (cur && state.staffList.includes(cur)) sel.value = cur;
+          else sel.value = state.staffList[0];
+          if (id === 'activeKtv' && !state.ktv) state.ktv = sel.value;
+          if (id === 'activeVerifier' && !state.verifier) state.verifier = sel.value;
+        }
       });
 
       const otherSel = document.getElementById('otherTestSelect');
@@ -1769,7 +1752,7 @@
 
       const repTestSel = document.getElementById('repTestFilter');
       const prevR = repTestSel.value || 'ALL';
-      repTestSel.innerHTML = '<option value="ALL">Tất cả 18 loại test</option>' +
+      repTestSel.innerHTML = `<option value="ALL">Tất cả loại test (${state.catalog.length})</option>` +
         state.catalog.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.label)}</option>`).join('');
       repTestSel.value = prevR;
     }
@@ -2842,13 +2825,17 @@
     }
 
     function renderAdminTables() {
-      document.getElementById('staffListContainer').innerHTML = state.staffList.map(n => `
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-slate-300 bg-slate-50 text-slate-900 font-semibold">
-          ${escapeHtml(n)}
-          <button data-del-staff="${escapeHtml(n)}" class="text-red-700 font-extrabold">&times;</button>
-        </span>`).join('');
+      document.getElementById('staffListContainer').innerHTML = state.staffList.length
+        ? state.staffList.map(n => `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-slate-300 bg-slate-50 text-slate-900 font-semibold">
+            ${escapeHtml(n)}
+            <button data-del-staff="${escapeHtml(n)}" class="text-red-700 font-extrabold">&times;</button>
+          </span>`).join('')
+        : '<span class="text-xs text-amber-800 bg-amber-50 border border-amber-300 rounded px-2.5 py-1.5 font-semibold">Chưa có danh sách nhân sự — hãy kết nối Database và bấm "Kéo dữ liệu mới nhất về máy" hoặc thêm mới bên dưới.</span>';
 
-      document.getElementById('catalogTableBody').innerHTML = state.catalog.map(t => `
+      document.getElementById('catalogTableBody').innerHTML = !state.catalog.length
+        ? '<tr><td colspan="7" class="py-6 text-center text-xs text-amber-900 bg-amber-50 font-semibold">Chưa có danh mục xét nghiệm (DM_TEST). Hãy kết nối Database và bấm "Kéo dữ liệu mới nhất về máy" hoặc bấm "+ Thêm test mới".</td></tr>'
+        : state.catalog.map(t => `
         <tr class="bg-white hover:bg-slate-50">
           <td class="py-1.5 px-2 font-mono font-bold text-nhn-navy whitespace-nowrap">${escapeHtml(t.id)}</td>
           <td class="py-1.5 px-2 font-semibold">${escapeHtml(t.label)}</td>
@@ -2875,14 +2862,38 @@
       if (typeof Chart === 'undefined') return;
       const c1 = document.getElementById('hourlyChart');
       if (c1) {
+        const hourlyCounts = new Array(24).fill(0);
+        const fromD = document.getElementById('repFromDate').value || '2000-01-01';
+        const toD = document.getElementById('repToDate').value || '2099-12-31';
+        const shiftF = document.getElementById('repShiftFilter').value;
+        const testF = document.getElementById('repTestFilter').value;
+        const resF = document.getElementById('repResultFilter').value;
+        Object.values(state.shifts || {}).forEach(sh => {
+          if (sh.date < fromD || sh.date > toD) return;
+          if (shiftF !== 'ALL' && sh.shiftType !== shiftF) return;
+          (sh.entries || []).filter(e => !e.deleted).forEach(e => {
+            const m = String(e.time || '').match(/^(\d{1,2}):/);
+            if (!m) return;
+            const hr = Math.min(23, Math.max(0, parseInt(m[1], 10)));
+            Object.entries(e.results || {}).forEach(([tid, val]) => {
+              if (!val || val === '__PENDING__') return;
+              if (testF !== 'ALL' && tid !== testF) return;
+              const isPos = isPositiveVal(val);
+              if (resF === 'POS' && !isPos) return;
+              if (resF === 'NEG' && isPos) return;
+              hourlyCounts[hr]++;
+            });
+          });
+        });
+        const maxHr = Math.max(...hourlyCounts, 0);
         if (hourlyChartInstance) hourlyChartInstance.destroy();
         hourlyChartInstance = new Chart(c1, {
           type: 'bar',
           data: {
-            labels: NOV_HOURLY_COUNTS.map((_, i) => `${String(i).padStart(2, '0')}h`),
-            datasets: [{ data: NOV_HOURLY_COUNTS, backgroundColor: NOV_HOURLY_COUNTS.map((_, i) => (i >= 9 && i <= 11) ? '#B91C1C' : '#0879B8'), borderRadius: 3 }]
+            labels: hourlyCounts.map((_, i) => `${String(i).padStart(2, '0')}h`),
+            datasets: [{ data: hourlyCounts, backgroundColor: hourlyCounts.map(v => (maxHr > 0 && v >= maxHr * 0.75) ? '#B91C1C' : '#0879B8'), borderRadius: 3 }]
           },
-          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
         });
       }
       const c2 = document.getElementById('shiftChart');
@@ -4143,6 +4154,32 @@
 
       renderAll();
       updateTimerUI();
+
+      // Auto-pull latest data directly from Google Sheets MasterDB when connected
+      if (savedCfg.url && (savedCfg.autoSync !== false || !state.catalog.length || !state.staffList.length)) {
+        callCloudApi('pull_all').then(r => {
+          if (r && r.ok && r.data) {
+            if (Array.isArray(r.data.catalog) && r.data.catalog.length) state.catalog = r.data.catalog;
+            if (Array.isArray(r.data.staffList) && r.data.staffList.length) state.staffList = r.data.staffList;
+            if (r.data.shifts && Object.keys(r.data.shifts).length) {
+              state.shifts = r.data.shifts;
+              Object.values(state.shifts).forEach(sh => {
+                if (Array.isArray(sh.lisRows) && sh.lisRows.length > 0 && (!sh.entries || !sh.entries.length)) {
+                  syncLisRowsIntoShiftBench(sh, sh.lisRows, 'merge_meta');
+                }
+              });
+            }
+            if (Array.isArray(r.data.handoverRecords)) state.handoverRecords = r.data.handoverRecords;
+            if (Array.isArray(r.data.auditLogs)) state.auditLogs = r.data.auditLogs;
+            saveStateToDb(state);
+            const syncTxt = document.getElementById('cloudLastSyncText');
+            if (syncTxt) syncTxt.textContent = `Tự động tải lúc ${nowStr(false)}`;
+            updateCloudStatusUI(true, 'Đã kết nối Database');
+            renderAll();
+          }
+        }).catch(() => {});
+      }
+
       setInterval(() => {
         if (currentTab === 'bench') renderBenchTable();
       }, 30000);
